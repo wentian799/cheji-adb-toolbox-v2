@@ -157,7 +157,7 @@ input#dev-shell,input#dev-url,input#dev-pkg{background:var(--input);border:1px s
     <input id="activation-input" placeholder="请输入激活码">
     <button id="activation-btn" onclick="activateTool()">确认激活</button>
     <div id="activation-error"></div>
-    <div class="activation-note">激活信息保存在浏览器本地存储，清除缓存会需要重新激活</div>
+    <div class="activation-note">激活码有效期 1 天，过期后需重新获取；信息保存在浏览器本地，清除缓存需重新激活</div>
   </div>
 </div>
 <div class="toast-wrap" id="toast-wrap"></div>
@@ -505,8 +505,7 @@ const ROUTES = {
   wallpapernew:{title:"增强壁纸",crumb:"首页 / 壁纸 / 新方式"},
   wallpaper:{title:"经典壁纸",crumb:"首页 / 壁纸 / 经典方式"},
   device:{title:"设备连接",crumb:"首页 / 设备连接"},
-  system:{title:"系统命令",crumb:"首页 / 系统命令"},
-  links:{title:"链接清单",crumb:"首页 / 链接清单"}
+  system:{title:"系统命令",crumb:"首页 / 系统命令"}
 };
 function route(){ const r=(location.hash.replace("#/","")||"home"); return ROUTES[r]?r:"home"; }
 function render(){
@@ -973,50 +972,6 @@ function renderSystem(c){
   c.querySelectorAll("[data-copy]").forEach(b=>b.onclick=()=>copyText(b.dataset.copy));
 }
 
-/* ============================================================
- * 9. 视图：链接清单
- * ============================================================ */
-function renderLinks(c){
-  const apks=[...CATALOG.apps];
-  apks.forEach(a=>(a.variants||[]).forEach(v=>apks.push({...a,url:v.url,file:v.file,size:v.size,name:a.name+(v.label?" · "+v.label:"")})));
-  const api=["/api/ticket","/api/license/bind","/api/license/redeem","/api/entitlement","/api/pay/plans","/api/pay/create_order","/api/pay/query_order","/api/device-heartbeat","/api/device/adb-result","/api/bundle","/api/resource/component","/api/wallpaper/build","/api/wallpaper/status/{taskId}","/api/wallpaper/download/{taskId}","/api/wallpaper/default"];
-  const data=["/data/app-catalog.json","/data/livewallpaper-spec.json","/data/overlay-catalog.json","/data/system-presets.json","/data/author.json","/data/checkin-schema.json"];
-  c.innerHTML=`
-  <div class="card">
-    <h3 class="card-title">APK 下载链接（CDN: appsBase）</h3>
-    <table><thead><tr><th>应用</th><th>文件</th><th>大小</th><th>链接</th></tr></thead>
-    <tbody>${apks.map(a=>`<tr><td>${esc(a.name)}</td><td class="mono">${esc(a.file)}</td><td>${fmtSize(a.size)}</td><td><a href="${esc(a.url)}" target="_blank" rel="noopener">${esc(a.url)}</a></td></tr>`).join("")}</tbody></table>
-  </div>
-  <div class="card">
-    <h3 class="card-title">首屏组件 helper 与桌面 SystemUI</h3>
-    <table><thead><tr><th>角色</th><th>包名 / 路径</th><th>说明</th></tr></thead><tbody>
-      <tr><td>helper（已内嵌）</td><td class="mono">${esc(HELPER.package)}<br>/api/resource/component</td><td>v1.0，平台测试证书；接收器 ${esc(HELPER.applyReceiver)} / ${esc(HELPER.labelReceiver)}；读取 ${esc(HELPER.payloadPath)}，结果写 ${esc(HELPER.resultPath)}。备用路径 /private-apps/MyCar Resources.apk 在原站已 404。</td></tr>
-      <tr><td>桌面 SystemUI</td><td class="mono">${esc(HELPER.sysui)}</td><td>dock 桌面插件（AppCenterActivity / AppStoreService）；helper 经 createPackageContext 写入其共享配置 ${esc(HELPER.prefsName)} / ${esc(HELPER.prefsKey)}；内置默认槽位见 assets/config_apps.json。应用后需 force-stop 再重启该组件。</td></tr>
-    </tbody></table>
-  </div>
-  <div class="card">
-    <h3 class="card-title">应用图标</h3>
-    <div class="rows">${[...new Set(CATALOG.apps.map(a=>a.icon))].map(u=>`<div class="pkg-row"><span class="pkg-name mono">${esc(u)}</span><button class="btn btn-sm" data-copy="${esc(u)}">复制</button></div>`).join("")}</div>
-  </div>
-  <div class="card">
-    <h3 class="card-title">后端接口（需鉴权 ticket，离线版不调用）</h3>
-    <div class="pkg-list">${api.map(x=>`<div class="pkg-row"><span class="pkg-name mono">${esc(x)}</span></div>`).join("")}</div>
-  </div>
-  <div class="card">
-    <h3 class="card-title">数据配置文件</h3>
-    <div class="pkg-list">${data.map(x=>`<div class="pkg-row"><span class="pkg-name mono">${esc(x)}</span></div>`).join("")}</div>
-  </div>
-  <div class="card">
-    <h3 class="card-title">外部链接</h3>
-    <div class="pkg-list">
-      <div class="pkg-row"><span class="pkg-name">作者主页（抖音）</span><a class="btn btn-sm" href="https://www.douyin.com/user/MS4wLjABAAAAth6_vbGGnakTiw9xBe6_19fjvA7WadKw7k8K5D_uPWbaDh22Kj_4mATeJi3B936G?from_tab_name=jtapp" target="_blank" rel="noopener">打开</a></div>
-      <div class="pkg-row"><span class="pkg-name">OTG 数据线（抖音）</span><a class="btn btn-sm" href="https://v.douyin.com/9tfppcTMMyU/" target="_blank" rel="noopener">打开</a></div>
-      <div class="pkg-row"><span class="pkg-name">氛围灯（抖音）</span><a class="btn btn-sm" href="https://v.douyin.com/iiP_KjykEoQ/" target="_blank" rel="noopener">打开</a></div>
-      <div class="pkg-row"><span class="pkg-name">悬浮桌板（抖音）</span><a class="btn btn-sm" href="https://v.douyin.com/zj4P3tbKdXs/" target="_blank" rel="noopener">打开</a></div>
-    </div>
-  </div>`;
-  c.querySelectorAll("[data-copy]").forEach(b=>b.onclick=()=>copyText(b.dataset.copy));
-}
 
 /* ============================================================
  * 视图：设备连接（WebUSB 直连）
@@ -1086,7 +1041,8 @@ function renderDevice(c){
  * ============================================================ */
 const ACTIVATION_ENABLED = true;
 const ACTIVATION_SECRET = "CHEJI-ADB-KEY-3B3F1B002AA90359EEB2BAC3";
-const ACTIVATION_STORAGE_KEY = "tango_activation_v3";
+const ACTIVATION_STORAGE_KEY = "cheji_v2_activation_v1";
+const ACTIVATION_TTL_MS = 24*60*60*1000; // 激活有效期 1 天
 
 function bytesToHex(buf){
   return Array.from(new Uint8Array(buf)).map(b=>b.toString(16).padStart(2,"0")).join("");
@@ -1150,8 +1106,12 @@ async function checkActivation(){
   const code = await getMachineCode();
   document.getElementById("machine-code").textContent = groupCode(code, 4);
   try{
-    const saved = localStorage.getItem(ACTIVATION_STORAGE_KEY);
-    if(saved === code) return true;
+    const raw = localStorage.getItem(ACTIVATION_STORAGE_KEY);
+    if(raw){
+      const saved = JSON.parse(raw);
+      if(saved && saved.code === code && Date.now() - saved.ts < ACTIVATION_TTL_MS) return true;
+      localStorage.removeItem(ACTIVATION_STORAGE_KEY); // 过期或机器码不符，清除旧记录
+    }
   }catch(e){}
   document.getElementById("activation-overlay").classList.add("show");
   return false;
@@ -1163,7 +1123,7 @@ async function activateTool(){
   const code = await getMachineCode();
   const expected = (await calcActivationCode(code)).replace(/-/g, "");
   if(input === expected){
-    try{ localStorage.setItem(ACTIVATION_STORAGE_KEY, code); }catch(e){}
+    try{ localStorage.setItem(ACTIVATION_STORAGE_KEY, JSON.stringify({code: code, ts: Date.now()})); }catch(e){}
     document.getElementById("activation-overlay").classList.remove("show");
     errBox.textContent = "";
     console.log("激活成功");
