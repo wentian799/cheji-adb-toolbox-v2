@@ -1,0 +1,1059 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>车机工具 v2 · WebUSB 直连版（应用商店 / 壁纸 / 桌面配置）</title>
+<style>
+:root{--bg:#0D1722;--bg-soft:#111E2B;--input:#0B1620;--card:#172635;--card-2:#1E3043;--line:#33475A;--line-soft:#26343F;--text:#E7EEF4;--muted:#9BAEBD;--fill-weak:rgba(255,255,255,.06);--fill-2:rgba(255,255,255,.09);--primary:#3A9D6E;--primary-600:#2D6A4F;--warn:#74C69D;--danger:#F2B8B5;--on-primary:#fff;--primary-soft:rgba(82,183,136,.14);--primary-soft-2:rgba(82,183,136,.2);--primary-line:rgba(82,183,136,.45);--danger-soft:rgba(242,184,181,.14);--danger-line:rgba(242,184,181,.45);--radius:14px;--shadow:0 8px 24px rgba(0,0,0,.45)}
+@media (prefers-color-scheme:light){:root{--bg:#F6FAF7;--bg-soft:#fff;--input:#EAF1EC;--card:#fff;--card-2:#F1F6F2;--line:#C2D3C9;--line-soft:#DCEAE0;--text:#13231A;--muted:#5C6B62;--fill-weak:rgba(15,35,26,.05);--fill-2:rgba(15,35,26,.08);--primary:#2D6A4F;--primary-600:#40916C;--warn:#52B788;--danger:#A8453F;--primary-soft:rgba(45,106,79,.1);--primary-soft-2:rgba(45,106,79,.16);--primary-line:rgba(45,106,79,.4);--danger-soft:rgba(168,69,63,.1);--danger-line:rgba(168,69,63,.4);--shadow:0 8px 24px rgba(15,35,26,.1)}}
+*{box-sizing:border-box}html,body{margin:0;padding:0;height:100%;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,PingFang SC,Microsoft YaHei,Segoe UI,Roboto,sans-serif;font-size:15px}
+a{color:inherit;text-decoration:none}
+.app{display:flex;height:100vh;overflow:hidden}
+.sidebar{width:188px;flex:0 0 188px;background:var(--bg-soft);border-right:1px solid var(--line);display:flex;flex-direction:column;padding:18px 14px}
+.brand{display:flex;align-items:center;gap:10px;padding:4px 8px 18px}
+.brand-logo{width:38px;height:38px;border-radius:10px;display:grid;place-items:center;background:var(--primary-soft);color:var(--primary);font-weight:800}
+.brand-name{font-size:16px;font-weight:600}.brand-sub{font-size:12px;color:var(--muted)}
+.nav{display:flex;flex-direction:column;gap:4px;flex:1}
+.nav-item{padding:10px 12px;border-radius:10px;cursor:pointer;color:var(--muted);font-size:14px}
+.nav-item:hover{background:var(--card);color:var(--text)}
+.nav-item.active{background:var(--primary-soft);color:var(--primary)}
+.sidebar-footer{padding-top:12px;border-top:1px solid var(--line);font-size:12px;color:var(--muted)}
+.main{flex:1;display:flex;flex-direction:column;min-width:0}
+.topbar{display:flex;align-items:center;gap:14px;padding:16px 22px;border-bottom:1px solid var(--line);background:var(--bg-soft)}
+.crumb{font-size:12px;color:var(--muted);margin-bottom:2px}
+.topbar h1{margin:0;font-size:19px;font-weight:600}
+.topbar-right{margin-left:auto}.badge{font-size:12px;padding:4px 10px;border-radius:999px;background:var(--primary-soft);color:var(--primary);font-weight:700}
+.content{flex:1;overflow-y:auto;padding:22px}
+.footer{padding:10px 22px;border-top:1px solid var(--line);display:flex;justify-content:space-between;font-size:12px;color:var(--muted);background:var(--bg-soft)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:18px;margin-bottom:16px}
+.card-title{font-size:15px;font-weight:600;margin:0 0 4px}
+.card-desc{font-size:13px;color:var(--muted);margin:0 0 14px}
+.grid-3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.rows{display:flex;flex-direction:column;gap:10px}
+.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.btn{background:var(--card-2);border:1px solid var(--line);color:var(--text);padding:9px 14px;border-radius:6px;cursor:pointer;font-size:14px;transition:.15s}
+.btn:hover{border-color:var(--primary)}
+.btn-primary{background:var(--primary);border-color:var(--primary);color:var(--on-primary);font-weight:700}
+.btn-primary:hover{background:var(--primary-600)}
+.btn-danger{background:transparent;border-color:var(--danger-line);color:var(--danger)}
+.btn-sm{padding:6px 10px;font-size:12px;border-radius:6px}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.tag{font-size:11px;padding:3px 10px;border-radius:999px;background:var(--fill-weak);color:var(--muted)}
+.tag.builtin{background:var(--primary-soft-2);color:var(--primary)}
+.app-card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:8px}
+.app-head{display:flex;align-items:center;gap:10px}
+.app-avatar{width:38px;height:38px;border-radius:10px;display:grid;place-items:center;background:var(--primary-soft);font-weight:800;color:var(--primary);flex:none;overflow:hidden}
+.app-avatar img{width:100%;height:100%;object-fit:cover;display:block}
+.app-name{font-weight:600}
+.app-meta{font-size:12px;color:var(--muted);margin-top:2px}
+.app-desc{font-size:13px;color:var(--muted);line-height:1.5;flex:1}
+.store-group{margin-bottom:18px;padding-left:12px;border-left:4px solid var(--line)}
+.store-group-required{border-left-color:#e6a23c}
+.store-group-premium{border-left-color:var(--primary)}
+.store-group-other{border-left-color:#909399}
+.store-group-head{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.store-group-mark{font-size:18px;color:var(--primary)}
+.store-group-required .store-group-mark{color:#e6a23c}
+.store-group-title{font-size:15px;font-weight:700}
+.store-group-count{font-size:12px;color:var(--primary)}
+.store-group-desc{font-size:12px;color:var(--muted)}
+.pkg-list{display:flex;flex-direction:column;margin-top:6px;max-height:360px;overflow:auto}
+.pkg-row{display:flex;align-items:center;gap:8px;min-height:30px;padding:3px 4px;border-bottom:1px solid var(--line)}
+.pkg-row:last-child{border-bottom:0}
+.pkg-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px}
+.pkg-actions{display:flex;flex:none;gap:4px}
+.cmd{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px;background:var(--card-2);border:1px solid var(--line);border-radius:9px;padding:10px 12px;white-space:pre-wrap;word-break:break-all;line-height:1.7}
+.cmd+.cmd{margin-top:8px}
+.note{border-left:3px solid var(--warn);background:var(--warn-soft);padding:10px 12px;border-radius:8px;font-size:13px;color:var(--primary);line-height:1.6}
+.env-note{margin:0 0 10px;padding:8px 10px;border-radius:8px;border:1px solid var(--danger-line);background:var(--danger-soft);color:var(--danger);font-size:12px;line-height:1.6}
+.empty{text-align:center;padding:40px 0;color:var(--muted)}
+.wp-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:14px}
+.wp-slot{aspect-ratio:16/9;border:1px dashed var(--line);border-radius:12px;display:grid;place-items:center;cursor:pointer;overflow:hidden;background:var(--card-2);background-repeat:no-repeat;background-size:contain;background-position:center}
+.wp-slot:hover{border-color:var(--primary)}
+.wp-slot-tag{font-size:13px;color:var(--muted)}
+.wp-current-list{display:flex;flex-wrap:wrap;gap:10px}
+.wp-current-item{display:inline-flex;align-items:center;gap:7px;padding:7px 11px;border-radius:10px;border:1px solid var(--line);background:var(--card-2);color:var(--muted);font-size:13px;cursor:pointer}
+.wp-current-item.on{border-color:var(--primary-line);background:var(--primary-soft);color:var(--text)}
+.wp-current-item input{accent-color:var(--primary);margin:0}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--muted);font-weight:500}
+.muted{color:var(--muted)}
+.small{font-size:12px}
+.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+.toast-wrap{position:fixed;right:20px;bottom:20px;display:flex;flex-direction:column;gap:8px;z-index:200}
+.toast{background:var(--card);border:1px solid var(--primary-line);color:var(--text);padding:10px 16px;border-radius:10px;font-size:13px;box-shadow:var(--shadow)}
+.toast.err{border-color:var(--danger-line)}
+.hidden{display:none!important}
+textarea,select{background:var(--input);border:1px solid var(--line);color:var(--text);border-radius:10px;padding:9px 11px;font-size:13px;outline:none;width:100%}
+label.field{display:flex;flex-direction:column;gap:6px;font-size:13px;color:var(--muted)}
+@media (max-width:900px){.app{flex-direction:column;height:auto;min-height:100vh;overflow:visible}.sidebar{position:sticky;top:0;z-index:20;width:100%;flex:none;flex-direction:column;border-right:none;border-bottom:1px solid var(--line);padding:10px 14px}.nav{flex-direction:row;flex-wrap:wrap;gap:6px}.nav-item{padding:8px 14px;white-space:nowrap}.content{overflow:visible}.grid-3{grid-template-columns:1fr}.wp-grid{grid-template-columns:repeat(3,1fr)}}
+
+.conn-on{background:var(--primary-soft-2)!important;color:var(--primary)!important}
+.adb-log{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;background:#07111A;border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-height:140px;max-height:260px;overflow:auto;white-space:pre-wrap;line-height:1.7;color:#CDE7D8}
+.adb-row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.adb-status{font-size:13px;color:var(--muted)}
+input#dev-shell,input#dev-url,input#dev-pkg{background:var(--input);border:1px solid var(--line);border-radius:10px;padding:9px 11px;color:var(--text);width:100%;font-size:13px;outline:none}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-logo">车</div>
+      <div>
+        <div class="brand-name">车机工具 · 离线复刻</div>
+        <div class="brand-sub">基于 gj.qianxian.tech v4.1.3 逆向整理</div>
+      </div>
+    </div>
+    <nav class="nav" id="nav">
+      <a class="nav-item" data-route="home">工作台</a>
+      <a class="nav-item" data-route="store">应用商店</a>
+      <a class="nav-item" data-route="wallpapernew">增强壁纸</a>
+      <a class="nav-item" data-route="wallpaper">经典壁纸</a>
+      <a class="nav-item" data-route="device">设备连接</a>
+      <a class="nav-item" data-route="system">系统命令</a>
+      <a class="nav-item" data-route="links">链接清单</a>
+    </nav>
+    <div class="sidebar-footer">WebUSB 直连 / 未连接时生成命令</div>
+  </aside>
+  <main class="main">
+    <header class="topbar">
+      <div>
+        <div class="crumb" id="crumb">首页 / 工作台</div>
+        <h1 id="page-title">车机管理工具 · 离线复刻版</h1>
+      </div>
+      <div class="topbar-right"><span class="badge" id="conn-badge">未连接设备</span></div>
+    </header>
+    <div class="content" id="content"></div>
+    <footer class="footer">
+      <span>仅供个人学习研究 · 命令均需在已开启 ADB 的车机上手动执行</span>
+      <span id="footer-ver">离线复刻版</span>
+    </footer>
+  </main>
+</div>
+<div class="toast-wrap" id="toast-wrap"></div>
+
+<script>
+// TangoADB WebUSB ADB 库（@yume-chan/ya-webadb v1.1.0 内联，离线可用）
+
+// TangoADB WebUSB ADB 库（@yume-chan/ya-webadb v1.1.0 打包内联，含兼容层）
+(()=>{var Oi=Object.defineProperty;var Vi=r=>{throw TypeError(r)};var oo=(r,e,t)=>e in r?Oi(r,e,{enumerable:!0,configurable:!0,writable:!0,value:t}):r[e]=t;var Fn=(r,e)=>{for(var t in e)Oi(r,t,{get:e[t],enumerable:!0})};var u=(r,e,t)=>oo(r,typeof e!="symbol"?e+"":e,t),Kn=(r,e,t)=>e.has(r)||Vi("Cannot "+t);var s=(r,e,t)=>(Kn(r,e,"read from private field"),t?t.call(r):e.get(r)),a=(r,e,t)=>e.has(r)?Vi("Cannot add the same private member more than once"):e instanceof WeakSet?e.add(r):e.set(r,t),l=(r,e,t,n)=>(Kn(r,e,"write to private field"),n?n.call(r,t):e.set(r,t),t),y=(r,e,t)=>(Kn(r,e,"access private method"),t);var Bi={};Fn(Bi,{ADB_DAEMON_DEFAULT_FEATURES:()=>Ni,ADB_DAEMON_DEFAULT_INITIAL_PAYLOAD_SIZE:()=>Ks,ADB_DAEMON_VERSION_OMIT_CHECKSUM:()=>Fs,ADB_DEFAULT_AUTHENTICATORS:()=>Ai,ADB_SERVER_DEFAULT_FEATURES:()=>Ys,ADB_SYNC_MAX_PACKET_SIZE:()=>wi,ASN1_NULL:()=>Ls,ASN1_OCTET_STRING:()=>Ds,ASN1_OID:()=>Ps,ASN1_SEQUENCE:()=>Si,Adb:()=>xi,AdbAuthType:()=>Er,AdbAuthenticationProcessor:()=>Ir,AdbBanner:()=>Ve,AdbBannerKey:()=>wr,AdbCommand:()=>A,AdbCommandBase:()=>se,AdbDaemonSocket:()=>Ln,AdbDaemonSocketController:()=>ft,AdbDaemonTransport:()=>Dr,AdbFeature:()=>x,AdbFrameBufferError:()=>Ft,AdbFrameBufferForbiddenError:()=>xn,AdbFrameBufferUnsupportedVersionError:()=>gn,AdbFrameBufferV1:()=>ws,AdbFrameBufferV2:()=>ys,AdbPacket:()=>zo,AdbPacketDispatcher:()=>Tr,AdbPacketHeader:()=>yt,AdbPacketSerializeStream:()=>br,AdbPower:()=>Kt,AdbPublicKeyAuthenticator:()=>_s,AdbReverseCommand:()=>Gt,AdbReverseError:()=>Ht,AdbReverseNotSupportedError:()=>bn,AdbServerClient:()=>Ge,AdbServerDeviceObserverOwner:()=>Wr,AdbServerStream:()=>It,AdbServerTransport:()=>Or,AdbShellProtocolId:()=>dt,AdbShellProtocolPacket:()=>En,AdbSignatureAuthenticator:()=>Us,AdbSubprocess:()=>Le,AdbSubprocessNoneProtocol:()=>lt,AdbSubprocessShellProtocol:()=>Xt,AdbSync:()=>lr,AdbSyncDataResponse:()=>ui,AdbSyncEntry2Response:()=>fs,AdbSyncEntryResponse:()=>xs,AdbSyncError:()=>vn,AdbSyncFailResponse:()=>ai,AdbSyncLstatResponse:()=>rr,AdbSyncNumberRequest:()=>ci,AdbSyncOkResponse:()=>Is,AdbSyncRequestId:()=>D,AdbSyncResponseId:()=>z,AdbSyncSendV2Flags:()=>mi,AdbSyncSendV2Request:()=>ks,AdbSyncSocket:()=>nr,AdbSyncSocketLocked:()=>Cn,AdbSyncStatErrorCode:()=>kn,AdbSyncStatResponse:()=>mt,AdbTcpIpCommand:()=>mr,AutoResetEvent:()=>ot,FAIL:()=>Un,LinuxFileType:()=>An,NOOP:()=>ii,Ref:()=>jt,SHA1_DIGEST_INFO:()=>Nn,SHA1_DIGEST_LENGTH:()=>bi,adbGeneratePublicKey:()=>Ii,adbGetPublicKeySize:()=>zn,adbSyncEncodeId:()=>S,adbSyncLstat:()=>li,adbSyncOpenDir:()=>hi,adbSyncOpenDirV1:()=>Ss,adbSyncOpenDirV2:()=>bs,adbSyncPull:()=>pi,adbSyncPullGenerator:()=>Es,adbSyncPush:()=>yi,adbSyncPushV1:()=>As,adbSyncPushV2:()=>Cs,adbSyncReadResponse:()=>Pe,adbSyncReadResponses:()=>Ue,adbSyncStat:()=>di,adbSyncWriteRequest:()=>P,calculateBase64EncodedLength:()=>fn,calculateChecksum:()=>Sr,decodeBase64:()=>yo,decodeUtf8:()=>W,dirname:()=>Ns,encodeBase64:()=>ri,encodeUtf8:()=>k,escapeArg:()=>pt,framebuffer:()=>ei,getBigUint:()=>Rn,hexToNumber:()=>ce,modInverse:()=>zs,powMod:()=>Bs,raceSignal:()=>Zs,rsaParsePrivateKey:()=>Ei,rsaSign:()=>vi,sequenceEqual:()=>xe,setBigUint:()=>Tn,unreachable:()=>si,write4HexDigits:()=>ni});var zt,Bt,Dt,et,f=class{constructor(){a(this,zt);a(this,Bt);a(this,Dt);a(this,et,"running");u(this,"resolve",e=>{s(this,Bt).call(this,e),l(this,et,"resolved")});u(this,"reject",e=>{s(this,Dt).call(this,e),l(this,et,"rejected")});l(this,zt,new Promise((e,t)=>{l(this,Bt,e),l(this,Dt,t)}))}get promise(){return s(this,zt)}get state(){return s(this,et)}};zt=new WeakMap,Bt=new WeakMap,Dt=new WeakMap,et=new WeakMap;var sn=class{constructor(e=0){u(this,"nextId");u(this,"pendingResolvers",new Map);this.nextId=e}add(){let e=this.nextId++,t=new f;return this.pendingResolvers.set(e,t),[e,t.promise]}getResolver(e){if(!this.pendingResolvers.has(e))return null;let t=this.pendingResolvers.get(e);return this.pendingResolvers.delete(e),t}resolve(e,t){let n=this.getResolver(e);return n!==null?(n.resolve(t),!0):!1}reject(e,t){let n=this.getResolver(e);return n!==null?(n.reject(t),!0):!1}};function Mi(r){return new Promise(e=>{globalThis.setTimeout(()=>e(),r)})}function Lt(r){return typeof r=="object"&&r!==null&&"then"in r}function jn(r,e){for(;;){let{done:t,value:n}=r.next(e);if(t)return n;if(Lt(n))return n.then(i=>jn(r,{resolved:i}),i=>jn(r,{error:i}));e=n}}function v(r){return function(...e){let t=r.call(this,function*(n){if(Lt(n)){let i=yield n;if("resolved"in i)return i.resolved;throw i.error}return n},...e);return jn(t,void 0)}}var C=new Uint8Array(0),K=function(r,e){return typeof r=="number"?e?r===0?{size:0,serialize:()=>{},deserialize:()=>e.convert(C)}:{size:r,serialize:(t,{buffer:n,index:i})=>{n.set(e.back(t).slice(0,r),i)},deserialize:v(function*(t,{reader:n}){let i=yield*t(n.readExactly(r));return e.convert(i)})}:r===0?{size:0,serialize:()=>{},deserialize:()=>C}:{size:r,serialize:(t,{buffer:n,index:i})=>{n.set(t.slice(0,r),i)},deserialize:({reader:t})=>t.readExactly(r)}:(typeof r=="object"||typeof r=="function")&&"serialize"in r?e?{size:0,dynamicSize(t){let n=e.back(t);return(r.dynamicSize?.(n.length)??r.size)+n.length},serialize(t,n){let i=e.back(t),o=r.dynamicSize?.(i.length)??r.size;r.serialize(i.length,n),n.buffer.set(i,n.index+o)},deserialize:v(function*(t,n){let i=yield*t(r.deserialize(n)),o=yield*t(n.reader.readExactly(i));return e.convert(o)})}:{size:0,dynamicSize(t){return(r.dynamicSize?.(t.length)??r.size)+t.length},serialize(t,n){let i=r.dynamicSize?.(t.length)??r.size;r.serialize(t.length,n),n.buffer.set(t,n.index+i)},deserialize:v(function*(t,n){let i=yield*t(r.deserialize(n));return n.reader.readExactly(i)})}:typeof r=="string"?e?{size:0,preSerialize:(t,n)=>{n[r]=e.back(t).length},dynamicSize:t=>e.back(t).length,serialize:(t,{buffer:n,index:i})=>{n.set(e.back(t),i)},deserialize:v(function*(t,{reader:n,runtimeStruct:i}){let o=i[r];if(o===0)return e.convert(C);let c=yield*t(n.readExactly(o));return e.convert(c)})}:{size:0,preSerialize:(t,n)=>{n[r]=t.length},dynamicSize:t=>t.length,serialize:(t,{buffer:n,index:i})=>{n.set(t,i)},deserialize:({reader:t,runtimeStruct:n})=>{let i=n[r];return i===0?C:t.readExactly(i)}}:e?{size:0,preSerialize:(t,n)=>{let i=e.back(t).length;n[r.field]=r.back(i)},dynamicSize:t=>e.back(t).length,serialize:(t,{buffer:n,index:i})=>{n.set(e.back(t),i)},deserialize:v(function*(t,{reader:n,runtimeStruct:i}){let o=i[r.field],c=r.convert(o);if(c===0)return e.convert(C);let d=yield*t(n.readExactly(c));return e.convert(d)})}:{size:0,preSerialize:(t,n)=>{n[r.field]=r.back(t.length)},dynamicSize:t=>t.length,serialize:(t,{buffer:n,index:i})=>{n.set(t,i)},deserialize:({reader:t,runtimeStruct:n})=>{let i=n[r.field],o=r.convert(i);return o===0?C:t.readExactly(o)}}};function $i(r,e,t){return t?(r[e]|r[e+1]<<8)<<16>>16:(r[e]<<8|r[e+1])<<16>>16}function Fi(r,e,t,n){n?(r[e]=t,r[e+1]=t>>8):(r[e]=t>>8,r[e+1]=t)}function Ki(r,e,t){return t?r[e]|r[e+1]<<8|r[e+2]<<16|r[e+3]<<24:r[e]<<24|r[e+1]<<16|r[e+2]<<8|r[e+3]}function ji(r,e,t,n){n?(r[e]=t,r[e+1]=t>>8,r[e+2]=t>>16,r[e+3]=t>>24):(r[e]=t>>24,r[e+1]=t>>16,r[e+2]=t>>8,r[e+3]=t)}function Hi(r,e,t){return t?BigInt(r[e])|BigInt(r[e+1])<<8n|BigInt(r[e+2])<<16n|BigInt(r[e+3])<<24n|BigInt(r[e+4])<<32n|BigInt(r[e+5])<<40n|BigInt(r[e+6])<<48n|BigInt(r[e+7]<<24)<<32n:BigInt(r[e]<<24)<<32n|BigInt(r[e+1])<<48n|BigInt(r[e+2])<<40n|BigInt(r[e+3])<<32n|BigInt(r[e+4])<<24n|BigInt(r[e+5])<<16n|BigInt(r[e+6])<<8n|BigInt(r[e+7])}function Gi(r,e,t){r[e]=Number(t&0xffn),r[e+1]=Number(t>>8n&0xffn),r[e+2]=Number(t>>16n&0xffn),r[e+3]=Number(t>>24n&0xffn),r[e+4]=Number(t>>32n&0xffn),r[e+5]=Number(t>>40n&0xffn),r[e+6]=Number(t>>48n&0xffn),r[e+7]=Number(t>>56n&0xffn)}function Yi(r,e,t){r[e]=Number(t>>56n&0xffn),r[e+1]=Number(t>>48n&0xffn),r[e+2]=Number(t>>40n&0xffn),r[e+3]=Number(t>>32n&0xffn),r[e+4]=Number(t>>24n&0xffn),r[e+5]=Number(t>>16n&0xffn),r[e+6]=Number(t>>8n&0xffn),r[e+7]=Number(t&0xffn)}function Zi(r,e,t,n){n?(r[e]=Number(t&0xffn),r[e+1]=Number(t>>8n&0xffn),r[e+2]=Number(t>>16n&0xffn),r[e+3]=Number(t>>24n&0xffn),r[e+4]=Number(t>>32n&0xffn),r[e+5]=Number(t>>40n&0xffn),r[e+6]=Number(t>>48n&0xffn),r[e+7]=Number(t>>56n&0xffn)):(r[e]=Number(t>>56n&0xffn),r[e+1]=Number(t>>48n&0xffn),r[e+2]=Number(t>>40n&0xffn),r[e+3]=Number(t>>32n&0xffn),r[e+4]=Number(t>>24n&0xffn),r[e+5]=Number(t>>16n&0xffn),r[e+6]=Number(t>>8n&0xffn),r[e+7]=Number(t&0xffn))}function Xi(r,e){return r[e]<<24>>24}function Qi(r,e,t){return t?r[e]|r[e+1]<<8:r[e+1]|r[e]<<8}function Ji(r,e,t,n){n?(r[e]=t,r[e+1]=t>>8):(r[e]=t>>8,r[e+1]=t)}function tt(r,e){return(r[e]|r[e+1]<<8|r[e+2]<<16|r[e+3]<<24)>>>0}function es(r,e,t){return t?(r[e]|r[e+1]<<8|r[e+2]<<16|r[e+3]<<24)>>>0:(r[e]<<24|r[e+1]<<16|r[e+2]<<8|r[e+3])>>>0}function ts(r,e,t){r[e]=t,r[e+1]=t>>8,r[e+2]=t>>16,r[e+3]=t>>24}function rs(r,e,t,n){n?(r[e]=t,r[e+1]=t>>8,r[e+2]=t>>16,r[e+3]=t>>24):(r[e]=t>>24,r[e+1]=t>>16,r[e+2]=t>>8,r[e+3]=t)}function ns(r,e){return BigInt(r[e])|BigInt(r[e+1])<<8n|BigInt(r[e+2])<<16n|BigInt(r[e+3])<<24n|BigInt(r[e+4])<<32n|BigInt(r[e+5])<<40n|BigInt(r[e+6])<<48n|BigInt(r[e+7])<<56n}function is(r,e){return BigInt(r[e])<<56n|BigInt(r[e+1])<<48n|BigInt(r[e+2])<<40n|BigInt(r[e+3])<<32n|BigInt(r[e+4])<<24n|BigInt(r[e+5])<<16n|BigInt(r[e+6])<<8n|BigInt(r[e+7])}function ss(r,e,t){return t?BigInt(r[e])|BigInt(r[e+1])<<8n|BigInt(r[e+2])<<16n|BigInt(r[e+3])<<24n|BigInt(r[e+4])<<32n|BigInt(r[e+5])<<40n|BigInt(r[e+6])<<48n|BigInt(r[e+7])<<56n:BigInt(r[e])<<56n|BigInt(r[e+1])<<48n|BigInt(r[e+2])<<40n|BigInt(r[e+3])<<32n|BigInt(r[e+4])<<24n|BigInt(r[e+5])<<16n|BigInt(r[e+6])<<8n|BigInt(r[e+7])}function os(r,e,t,n){n?(r[e]=Number(t&0xffn),r[e+1]=Number(t>>8n&0xffn),r[e+2]=Number(t>>16n&0xffn),r[e+3]=Number(t>>24n&0xffn),r[e+4]=Number(t>>32n&0xffn),r[e+5]=Number(t>>40n&0xffn),r[e+6]=Number(t>>48n&0xffn),r[e+7]=Number(t>>56n&0xffn)):(r[e]=Number(t>>56n&0xffn),r[e+1]=Number(t>>48n&0xffn),r[e+2]=Number(t>>40n&0xffn),r[e+3]=Number(t>>32n&0xffn),r[e+4]=Number(t>>24n&0xffn),r[e+5]=Number(t>>16n&0xffn),r[e+6]=Number(t>>8n&0xffn),r[e+7]=Number(t&0xffn))}function pe(r,e,t){let n=()=>n;return n.size=r,n.serialize=e,n.deserialize=t,n}var as=pe(1,(r,{buffer:e,index:t})=>{e[t]=r},v(function*(r,{reader:e}){return(yield*r(e.readExactly(1)))[0]})),la=pe(1,(r,{buffer:e,index:t})=>{e[t]=r},v(function*(r,{reader:e}){let t=yield*r(e.readExactly(1));return Xi(t,0)})),da=pe(2,(r,{buffer:e,index:t,littleEndian:n})=>{Ji(e,t,r,n)},v(function*(r,{reader:e,littleEndian:t}){let n=yield*r(e.readExactly(2));return Qi(n,0,t)})),ha=pe(2,(r,{buffer:e,index:t,littleEndian:n})=>{Fi(e,t,r,n)},v(function*(r,{reader:e,littleEndian:t}){let n=yield*r(e.readExactly(2));return $i(n,0,t)})),m=pe(4,(r,{buffer:e,index:t,littleEndian:n})=>{rs(e,t,r,n)},v(function*(r,{reader:e,littleEndian:t}){let n=yield*r(e.readExactly(4));return es(n,0,t)})),cs=pe(4,(r,{buffer:e,index:t,littleEndian:n})=>{ji(e,t,r,n)},v(function*(r,{reader:e,littleEndian:t}){let n=yield*r(e.readExactly(4));return Ki(n,0,t)})),ke=pe(8,(r,{buffer:e,index:t,littleEndian:n})=>{os(e,t,r,n)},v(function*(r,{reader:e,littleEndian:t}){let n=yield*r(e.readExactly(8));return ss(n,0,t)})),ua=pe(8,(r,{buffer:e,index:t,littleEndian:n})=>{Zi(e,t,r,n)},v(function*(r,{reader:e,littleEndian:t}){let n=yield*r(e.readExactly(8));return Hi(n,0,t)}));var me=class extends Error{constructor(){super("ExactReadable ended")}};var{TextEncoder:ao,TextDecoder:Hn}=globalThis,co=new ao,lo=new Hn;function k(r){return co.encode(r)}function W(r){return lo.decode(r)}function ho(r){let e=K(r,{convert:W,back:k});return e.as=()=>e,e}var we=ho;var on=class extends Error{constructor(e){super(e)}},Gn=class extends on{constructor(){super("The underlying readable was ended before the struct was fully deserialized")}},Ce=class extends on{constructor(){super("The underlying readable doesn't contain any more struct")}};function b(r,e){let t=Object.entries(r),n=t.reduce((c,[,d])=>c+d.size,0),i=!!e.littleEndian,o=e.extra?Object.getOwnPropertyDescriptors(e.extra):void 0;return{fields:r,size:n,extra:e.extra,serialize(c,d){for(let[I,T]of t)I in c&&T.preSerialize?.(c[I],c);let p=t.map(([I,T])=>T.dynamicSize?.(c[I])??T.size),h=p.reduce((I,T)=>I+T,0),w=!1;if(d){if(d.length<h)throw new Error("Buffer too small");w=!0}else d=new Uint8Array(h);let g={buffer:d,index:0,littleEndian:i};for(let[I,[T,nn]]of t.entries())nn.serialize(c[T],g),g.index+=p[I];return w?h:d},deserialize:v(function*(c,d){let p=d.position,h={},w={reader:d,runtimeStruct:h,littleEndian:i};try{for(let[g,I]of t)h[g]=yield*c(I.deserialize(w))}catch(g){throw g instanceof me?d.position===p?new Ce:new Gn:g}return o&&Object.defineProperties(h,o),e.postDeserialize?e.postDeserialize.call(h,h):h})}}var{AbortController:Q}=globalThis,U=(()=>{let{ReadableStream:r}=globalThis;return r.from||(r.from=function(e){let t=Symbol.asyncIterator in e?e[Symbol.asyncIterator]():e[Symbol.iterator]();return new r({async pull(n){let i=await t.next();if(i.done){n.close();return}n.enqueue(i.value)},async cancel(n){await t.return?.(n)}})}),(!r.prototype[Symbol.asyncIterator]||!r.prototype.values)&&(r.prototype.values=async function*(e){let t=this.getReader();try{for(;;){let{done:n,value:i}=await t.read();if(n)return;yield i}}finally{e?.preventCancel||await t.cancel(),t.releaseLock()}},r.prototype[Symbol.asyncIterator]=r.prototype.values),r})(),{WritableStream:N,TransformStream:an}=globalThis;var q=class extends U{constructor(e,t,n){let i,o=!1,c=new Q;super({start:d=>{let p=e({abortSignal:c.signal,enqueue:async h=>{if(n?.({source:"producer",operation:"enqueue",value:h,phase:"start"}),c.signal.aborted){n?.({source:"producer",operation:"enqueue",value:h,phase:"ignored"});return}if(d.desiredSize===null){d.enqueue(h);return}if(o){o=!1,d.enqueue(h),n?.({source:"producer",operation:"enqueue",value:h,phase:"complete"});return}if(d.desiredSize<=0&&(n?.({source:"producer",operation:"enqueue",value:h,phase:"waiting"}),i=new f,await i.promise,c.signal.aborted)){n?.({source:"producer",operation:"enqueue",value:h,phase:"ignored"});return}d.enqueue(h),n?.({source:"producer",operation:"enqueue",value:h,phase:"complete"})},close(){if(n?.({source:"producer",operation:"close",explicit:!0,phase:"start"}),c.signal.aborted){n?.({source:"producer",operation:"close",explicit:!0,phase:"ignored"});return}d.close(),n?.({source:"producer",operation:"close",explicit:!0,phase:"complete"})},error(h){n?.({source:"producer",operation:"error",explicit:!0,phase:"start"}),d.error(h),n?.({source:"producer",operation:"error",explicit:!0,phase:"complete"})}});p&&"then"in p&&p.then(()=>{n?.({source:"producer",operation:"close",explicit:!1,phase:"start"});try{d.close(),n?.({source:"producer",operation:"close",explicit:!1,phase:"complete"})}catch{n?.({source:"producer",operation:"close",explicit:!1,phase:"ignored"})}},h=>{n?.({source:"producer",operation:"error",explicit:!1,phase:"start"}),d.error(h),n?.({source:"producer",operation:"error",explicit:!1,phase:"complete"})})},pull:()=>{n?.({source:"consumer",operation:"pull",phase:"start"}),i?i.resolve():t?.highWaterMark===0&&(o=!0),n?.({source:"consumer",operation:"pull",phase:"complete"})},cancel:d=>{n?.({source:"consumer",operation:"cancel",phase:"start"}),c.abort(d),i?.resolve(),n?.({source:"consumer",operation:"cancel",phase:"complete"})}},t)}};function cn(r){try{return r.close(),!0}catch{return!1}}async function ln(r){try{return await r.cancel(),!0}catch{return!1}}var ee,te,re,ye,ge,Yn,Zn,O=class{constructor(e){a(this,ge);a(this,ee);a(this,te,0);a(this,re,0);a(this,ye,0);u(this,"stream");u(this,"reader");u(this,"readExactly",v(function*(e,t){let n,i=0,o=y(this,ge,Yn).call(this,t);if(o){if(o.length===t)return o;n=new Uint8Array(t),n.set(o,i),i+=o.length,t-=o.length}else n=new Uint8Array(t);for(;t>0;){let c=yield*e(y(this,ge,Zn).call(this,t));n.set(c,i),i+=c.length,t-=c.length}return n}));this.stream=e,this.reader=e.getReader()}get position(){return s(this,ye)}iterateExactly(e){let t=s(this,ee)?0:1;return{next:()=>{switch(t){case 0:{let n=y(this,ge,Yn).call(this,e);return n.length===e?t=2:(e-=n.length,t=1),{done:!1,value:n}}case 1:return t=3,{done:!1,value:y(this,ge,Zn).call(this,e).then(n=>(n.length===e?t=2:(e-=n.length,t=1),n))};case 2:return{done:!0,value:void 0};case 3:throw new Error("Can't call `next` before previous Promise resolves");default:throw new Error("unreachable")}}}}release(){return s(this,re)>0?new q(async e=>{let t=s(this,ee).subarray(s(this,te));for(await e.enqueue(t),e.abortSignal.addEventListener("abort",()=>{ln(this.reader)});;){let{done:n,value:i}=await this.reader.read();if(n)return;await e.enqueue(i)}}):(this.reader.releaseLock(),this.stream)}async cancel(e){await this.reader.cancel(e)}};ee=new WeakMap,te=new WeakMap,re=new WeakMap,ye=new WeakMap,ge=new WeakSet,Yn=function(e){if(!s(this,ee))return;let t=s(this,ee).subarray(s(this,te),s(this,te)+e);return s(this,re)>e?(l(this,ye,s(this,ye)+e),l(this,te,s(this,te)+e),l(this,re,s(this,re)-e),t):(l(this,ye,s(this,ye)+s(this,re)),l(this,ee,void 0),l(this,te,0),l(this,re,0),t)},Zn=async function(e){let{done:t,value:n}=await this.reader.read();if(t)throw new me;return n.length>e?(l(this,ee,n),l(this,te,e),l(this,re,n.length-e),l(this,ye,s(this,ye)+e),n.subarray(0,e)):(l(this,ye,s(this,ye)+n.length),n)};var Pt,Ut,dn=class{constructor(e){a(this,Pt);a(this,Ut);let t,n=new O(new q(i=>{t=i}));l(this,Pt,new U({async pull(i){try{let o=await e(n);i.enqueue(o)}catch(o){if(o instanceof Ce){i.close();return}throw o}},cancel:i=>n.cancel(i)})),l(this,Ut,new N({async write(i){await t.enqueue(i)},abort(){t.close()},close(){t.close()}}))}get readable(){return s(this,Pt)}get writable(){return s(this,Ut)}};Pt=new WeakMap,Ut=new WeakMap;var rt,j,hn,Ne,_t,Re=class{constructor(){a(this,rt,"");a(this,j,new f);a(this,hn,new N({write:e=>{l(this,rt,s(this,rt)+e)},close:()=>{s(this,j).resolve(s(this,rt)),s(this,Ne).enqueue(s(this,rt)),s(this,Ne).close()},abort:e=>{s(this,j).reject(e),s(this,Ne).error(e)}}));a(this,Ne);a(this,_t,new U({start:e=>{l(this,Ne,e)}}));Object.defineProperties(s(this,_t),{then:{get:()=>s(this,j).promise.then.bind(s(this,j).promise)},catch:{get:()=>s(this,j).promise.catch.bind(s(this,j).promise)},finally:{get:()=>s(this,j).promise.finally.bind(s(this,j).promise)}})}get writable(){return s(this,hn)}get readable(){return s(this,_t)}};rt=new WeakMap,j=new WeakMap,hn=new WeakMap,Ne=new WeakMap,_t=new WeakMap;var{console:ls}=globalThis,ds=ls?.createTask?.bind(ls)??(()=>({run(r){return r()}}));var Xn=class extends N{static async write(e,t){let n=new E(t);await e.write(n),await n.consumed}constructor(e,t){let n;t&&(n={},"highWaterMark"in t&&(n.highWaterMark=t.highWaterMark),"size"in t&&(n.size=i=>t.size(i instanceof E?i.value:i))),super({start(i){return e.start?.(i)},async write(i,o){await i.tryConsume(c=>e.write?.(c,o))},abort(i){return e.abort?.(i)},close(){return e.close?.()}},n)}},Qn=class r extends U{static async enqueue(e,t){let n=new E(t);e.enqueue(n),await n.consumed}constructor(e,t){let n,i;t&&(i={},"highWaterMark"in t&&(i.highWaterMark=t.highWaterMark),"size"in t&&(i.size=o=>t.size(o.value))),super({async start(o){n={async enqueue(c){await r.enqueue(o,c)},close(){o.close()},error(c){o.error(c)}},await e.start?.(n)},async pull(){await e.pull?.(n)},async cancel(o){await e.cancel?.(o)}},i)}},Wt,H,E=class{constructor(e){a(this,Wt);a(this,H);u(this,"value");u(this,"consumed");l(this,Wt,ds("Consumable")),this.value=e,l(this,H,new f),this.consumed=s(this,H).promise}consume(){s(this,H).resolve()}error(e){s(this,H).reject(e)}tryConsume(e){try{let t=s(this,Wt).run(()=>e(this.value));return Lt(t)?t=t.then(n=>(s(this,H).resolve(),n),n=>{throw s(this,H).reject(n),n}):s(this,H).resolve(),t}catch(t){throw s(this,H).reject(t),t}}};Wt=new WeakMap,H=new WeakMap,u(E,"WritableStream",Xn),u(E,"ReadableStream",Qn);var V={};Fn(V,{WritableStream:()=>Jn,getValue:()=>uo,tryConsume:()=>hs});function uo(r){return r instanceof E?r.value:r}function hs(r,e){return r instanceof E?r.tryConsume(e):e(r)}var Jn=class extends N{constructor(e,t){let n;t&&(n={},"highWaterMark"in t&&(n.highWaterMark=t.highWaterMark),"size"in t&&(n.size=i=>t.size(i instanceof E?i.value:i))),super({start(i){return e.start?.(i)},async write(i,o){await hs(i,c=>e.write?.(c,o))},abort(i){return e.abort?.(i)},close(){return e.close?.()}},n)}};var ne,ie,_,M,qt=class{constructor(e){a(this,ne);a(this,ie);a(this,_);a(this,M);l(this,ne,e),l(this,ie,new Uint8Array(e)),l(this,_,0),l(this,M,e)}*push(e){let t=0,n=e.length;if(s(this,_)!==0)if(n>=s(this,M)){if(s(this,ie).set(e.subarray(0,s(this,M)),s(this,_)),t+=s(this,M),n-=s(this,M),yield s(this,ie),l(this,_,0),l(this,M,s(this,ne)),n===0)return}else{s(this,ie).set(e,s(this,_)),l(this,_,s(this,_)+n),l(this,M,s(this,M)-n);return}for(;n>=s(this,ne);){let i=t+s(this,ne);yield e.subarray(t,i),t=i,n-=s(this,ne)}n>0&&(s(this,ie).set(e.subarray(t),s(this,_)),l(this,_,s(this,_)+n),l(this,M,s(this,M)-n))}flush(){if(s(this,_)===0)return;let e=s(this,ie).subarray(0,s(this,_));return l(this,_,0),l(this,M,s(this,ne)),e}};ne=new WeakMap,ie=new WeakMap,_=new WeakMap,M=new WeakMap;var un=class extends an{constructor(e,t=!1){let n=t?new qt(e):void 0;super({async transform(i,o){await V.tryConsume(i,async c=>{if(n)for(let d of n.push(c))await E.ReadableStream.enqueue(o,d);else{let d=0,p=c.length;for(;p>0;){let h=d+e;await E.ReadableStream.enqueue(o,c.subarray(d,h)),d=h,p-=e}}})},flush(i){if(n){let o=n.flush();o&&i.enqueue(o)}}})}};function po(r,e){return"start"in r?r.start(e):typeof r=="function"?r(e):r}var nt,pn=class extends U{constructor(t,n){super({start:async i=>{let o=await po(t,i);this.readable=o,l(this,nt,this.readable.getReader())},pull:async i=>{let{done:o,value:c}=await s(this,nt).read().catch(d=>{throw"error"in t&&t.error(d),d});o?(i.close(),"close"in t&&await t.close?.()):i.enqueue(c)},cancel:async i=>{await s(this,nt).cancel(i),"cancel"in t&&await t.cancel?.(i)}},n);u(this,"readable");a(this,nt)}};nt=new WeakMap;var us=()=>{},Ot,Vt,Te,Mt,it,mn=class{constructor(e){a(this,Ot,[]);a(this,Vt,[]);a(this,Te,!1);a(this,Mt,new f);a(this,it);l(this,it,e??{})}get writableClosed(){return s(this,Te)}get closed(){return s(this,Mt).promise}wrapReadable(e,t){return new pn({start:n=>(s(this,Ot).push(n),e),cancel:async()=>{await this.close()},close:async()=>{await this.dispose()}},t)}createWritable(e){let t=e.getWriter();return s(this,Vt).push(t),new N({write:async n=>{await t.write(n)},abort:async n=>{await t.abort(n),await this.close()},close:async()=>{await t.close().catch(us),await this.close()}})}async close(){if(!s(this,Te)){l(this,Te,!0),await s(this,it).close?.()!==!1&&await this.dispose();for(let e of s(this,Vt))e.close().catch(us)}}async dispose(){l(this,Te,!0),s(this,Mt).resolve();for(let e of s(this,Ot))cn(e);await s(this,it).dispose?.()}};Ot=new WeakMap,Vt=new WeakMap,Te=new WeakMap,Mt=new WeakMap,it=new WeakMap;var ps=globalThis,$t=ps.TextDecoderStream,uc=ps.TextEncoderStream;function ms(r,e){let t=e.writable.getWriter(),n=e.readable.pipeTo(r);return new N({async write(i){await t.write(i)},async close(){await t.close(),await n}})}var wn=class extends dn{constructor(e){super(t=>e.deserialize(t))}};var st,yn=class{constructor(){a(this,st,[]);this.dispose=this.dispose.bind(this)}addDisposable(e){return s(this,st).push(e),e}dispose(){for(let e of s(this,st))e.dispose();l(this,st,[])}};st=new WeakMap;var G=class{constructor(){u(this,"listeners",[]);u(this,"event",(e,t,...n)=>{let i={listener:e,thisArg:t,args:n};return this.addEventListener(i)});this.event=this.event.bind(this)}addEventListener(e){this.listeners.push(e);let t=()=>{let n=this.listeners.indexOf(e);n!==-1&&this.listeners.splice(n,1)};return t.dispose=t,t}fire(e){for(let t of this.listeners.slice())t.listener.apply(t.thisArg,[e,...t.args])}dispose(){this.listeners.length=0}};var se=class extends yn{constructor(t){super();u(this,"adb");this.adb=t}};var mo=b({version:m},{littleEndian:!0}),ws=b({bpp:m,size:m,width:m,height:m,red_offset:m,red_length:m,blue_offset:m,blue_length:m,green_offset:m,green_length:m,alpha_offset:m,alpha_length:m,data:K("size")},{littleEndian:!0}),ys=b({bpp:m,colorSpace:m,size:m,width:m,height:m,red_offset:m,red_length:m,blue_offset:m,blue_length:m,green_offset:m,green_length:m,alpha_offset:m,alpha_length:m,data:K("size")},{littleEndian:!0}),Ft=class extends Error{constructor(e,t){super(e,t)}},gn=class extends Ft{constructor(e){super(`Unsupported FrameBuffer version ${e}`)}},xn=class extends Ft{constructor(){super("FrameBuffer is disabled by current app")}};async function ei(r){let e=await r.createSocket("framebuffer:"),t=new O(e.readable),n;try{({version:n}=await mo.deserialize(t))}catch(i){throw i instanceof Ce?new xn:i}switch(n){case 1:return await ws.deserialize(t);case 2:return await ys.deserialize(t);default:throw new gn(n)}}var Kt=class extends se{reboot(e=""){return this.adb.createSocketAndWait(`reboot:${e}`)}bootloader(){return this.reboot("bootloader")}fastboot(){return this.reboot("fastboot")}recovery(){return this.reboot("recovery")}sideload(){return this.reboot("sideload")}qualcommEdlMode(){return this.reboot("edl")}powerOff(){return this.adb.subprocess.spawnAndWaitLegacy(["reboot","-p"])}powerButton(e=!1){let t=["input","keyevent"];return e&&t.push("--longpress"),t.push("POWER"),this.adb.subprocess.spawnAndWaitLegacy(t)}samsungOdin(){return this.reboot("download")}};var ze,oe,ot=class{constructor(e=!1){a(this,ze);a(this,oe,[]);l(this,ze,e)}wait(){if(!s(this,ze)&&(l(this,ze,!0),s(this,oe).length===0))return Promise.resolve();let e=new f;return s(this,oe).push(e),e.promise}notifyOne(){s(this,oe).length!==0?s(this,oe).pop().resolve():l(this,ze,!1)}dispose(){for(let e of s(this,oe))e.reject(new Error("The AutoResetEvent has been disposed"));s(this,oe).length=0}};ze=new WeakMap,oe=new WeakMap;var[ae,R,at]=(()=>{let r=[],e=[];function n(i,o){let c=i.charCodeAt(0),d=o.charCodeAt(0);for(let p=c;p<=d;p+=1)r[p]=e.length,e.push(p)}return n("A","Z"),n("a","z"),n("0","9"),n("+","+"),n("/","/"),[r,e,61]})();function fn(r){let e=r%3,t=e!==0?3-e:0;return[(r+t)/3*4,t]}function ri(r,e){let[t,n]=fn(r.length);if(e){if(e.length<t)throw new TypeError("output buffer is too small");if(e=e.subarray(0,t),r.buffer!==e.buffer)ti(r,e,n);else if(e.byteOffset+e.length-(n+1)<=r.byteOffset+r.length)ti(r,e,n);else if(e.byteOffset>=r.byteOffset-1)wo(r,e,n);else throw new TypeError("input and output cannot overlap");return t}else return e=new Uint8Array(t),ti(r,e,n),e}function ti(r,e,t){let n=0,i=0;for(;n<r.length-2;){let o=r[n];n+=1;let c=r[n];n+=1;let d=r[n];n+=1,e[i]=R[o>>2],i+=1,e[i]=R[(o&3)<<4|c>>4],i+=1,e[i]=R[(c&15)<<2|d>>6],i+=1,e[i]=R[d&63],i+=1}if(t===2){let o=r[n];n+=1,e[i]=R[o>>2],i+=1,e[i]=R[(o&3)<<4],i+=1,e[i]=at,i+=1,e[i]=at}else if(t===1){let o=r[n];n+=1;let c=r[n];n+=1,e[i]=R[o>>2],i+=1,e[i]=R[(o&3)<<4|c>>4],i+=1,e[i]=R[(c&15)<<2],i+=1,e[i]=at}}function wo(r,e,t){let n=r.length-1,i=e.length-1;if(t===2){let o=r[n];n-=1,e[i]=at,i-=1,e[i]=at,i-=1,e[i]=R[(o&3)<<4],i-=1,e[i]=R[o>>2],i-=1}else if(t===1){let o=r[n];n-=1;let c=r[n];n-=1,e[i]=at,i-=1,e[i]=R[(o&15)<<2],i-=1,e[i]=R[(c&3)<<4|o>>4],i-=1,e[i]=R[c>>2],i-=1}for(;n>=0;){let o=r[n];n-=1;let c=r[n];n-=1;let d=r[n];n-=1,e[i]=R[o&63],i-=1,e[i]=R[(c&15)<<2|o>>6],i-=1,e[i]=R[(d&3)<<4|c>>4],i-=1,e[i]=R[d>>2],i-=1}}function yo(r){let e;r[r.length-2]==="="?e=2:r[r.length-1]==="="?e=1:e=0;let t=new Uint8Array(r.length/4*3-e),n=0,i=0;for(;n<r.length-(e!==0?4:0);){let o=ae[r.charCodeAt(n)];n+=1;let c=ae[r.charCodeAt(n)];n+=1;let d=ae[r.charCodeAt(n)];n+=1;let p=ae[r.charCodeAt(n)];n+=1,t[i]=o<<2|(c&48)>>4,i+=1,t[i]=(c&15)<<4|(d&60)>>2,i+=1,t[i]=(d&3)<<6|p,i+=1}if(e===1){let o=ae[r.charCodeAt(n)];n+=1;let c=ae[r.charCodeAt(n)];n+=1;let d=ae[r.charCodeAt(n)];t[i]=o<<2|(c&48)>>4,i+=1,t[i]=(c&15)<<4|(d&60)>>2}else if(e===2){let o=ae[r.charCodeAt(n)];n+=1;let c=ae[r.charCodeAt(n)];t[i]=o<<2|(c&48)>>4}return t}function go(r){if(r<48)throw new TypeError(`Invalid hex char ${r}`);if(r<58)return r-48;if(r<65)throw new TypeError(`Invalid hex char ${r}`);if(r<71)return r-55;if(r<97)throw new TypeError(`Invalid hex char ${r}`);if(r<103)return r-87;throw new TypeError(`Invalid hex char ${r}`)}function ce(r){let e=0;for(let t=0;t<r.length;t+=1)e=e<<4|go(r[t]);return e}function ni(r,e,t){let n=e;for(e+=3;e>=n&&t>0;){let i=t&15;t>>=4,i<10?r[e]=i+48:r[e]=i+87,e-=1}for(;e>=n;)r[e]=48,e-=1}var ii=()=>{};function si(...r){throw new Error(`Unreachable. Arguments:
+`+r.join(`
+`))}var{setInterval:xo,clearInterval:fo}=globalThis,Be,jt=class{constructor(e){a(this,Be);e?.unref||this.ref()}ref(){l(this,Be,xo(()=>{},60*1e3))}unref(){s(this,Be)&&(fo(s(this,Be)),l(this,Be,void 0))}};Be=new WeakMap;function xe(r,e){if(r.length!==e.length)return!1;for(let t=0;t<r.length;t+=1)if(r[t]!==e[t])return!1;return!0}var gs=b({length:we(4),content:we({field:"length",convert(r){return Number.parseInt(r,16)},back(r){return r.toString(16).padStart(4,"0")}})},{littleEndian:!0}),Ht=class extends Error{constructor(e){super(e)}},bn=class extends Ht{constructor(){super("ADB reverse tunnel is not supported on this device when connected wirelessly.")}},bo=b(gs.fields,{littleEndian:!0,postDeserialize:r=>{throw r.content==="more than one device/emulator"?new bn:new Ht(r.content)}});function So(r){let e=0;for(let t of r){if(t<48||t>57)return e;e=e*10+t-48}return e}var Eo=k("OKAY"),ct,Gt=class{constructor(e){u(this,"adb");a(this,ct,new Map);this.adb=e}async createBufferedStream(e){let t=await this.adb.createSocket(e);return new O(t.readable)}async sendRequest(e){let t=await this.createBufferedStream(e),n=await t.readExactly(4);return xe(n,Eo)||await bo.deserialize(t),t}async list(){let e=await this.createBufferedStream("reverse:list-forward");return(await gs.deserialize(e)).content.split(`
+`).filter(n=>!!n).map(n=>{let[i,o,c]=n.split(" ");return{deviceSerial:i,localName:o,remoteName:c}})}async addExternal(e,t){let n=await this.sendRequest(`reverse:forward:${e};${t}`);if(e.startsWith("tcp:")){let i=n.position;try{let o=ce(await n.readExactly(4));e=`tcp:${So(await n.readExactly(o))}`}catch(o){if(!(o instanceof me&&n.position===i))throw o}}return e}async add(e,t,n){n=await this.adb.transport.addReverseTunnel(t,n);try{return e=await this.addExternal(e,n),s(this,ct).set(e,n),e}catch(i){throw await this.adb.transport.removeReverseTunnel(n),i}}async remove(e){let t=s(this,ct).get(e);t&&await this.adb.transport.removeReverseTunnel(t),await this.sendRequest(`reverse:killforward:${e}`)}async removeAll(){await this.adb.transport.clearReverseTunnels(),s(this,ct).clear(),await this.sendRequest("reverse:killforward-all")}};ct=new WeakMap;var fe,Yt,Zt,Sn=class Sn{constructor(e){a(this,fe);a(this,Yt);a(this,Zt);l(this,fe,e),l(this,Yt,new U({start:async t=>{await s(this,fe).closed,t.close()}})),l(this,Zt,e.closed.then(()=>0))}static isSupported(){return!0}static async pty(e,t){return new Sn(await e.createSocket(`shell:${t}`))}static async raw(e,t){return new Sn(await e.createSocket(`exec:${t}`))}get stdin(){return s(this,fe).writable}get stdout(){return s(this,fe).readable}get stderr(){return s(this,Yt)}get exit(){return s(this,Zt)}resize(){}async kill(){await s(this,fe).close()}};fe=new WeakMap,Yt=new WeakMap,Zt=new WeakMap;var lt=Sn;var x={ShellV2:"shell_v2",Cmd:"cmd",StatV2:"stat_v2",ListV2:"ls_v2",FixedPushMkdir:"fixed_push_mkdir",Abb:"abb",AbbExec:"abb_exec",SendReceiveV2:"sendrecv_v2",DelayedAck:"delayed_ack"};var dt={Stdin:0,Stdout:1,Stderr:2,Exit:3,CloseStdin:4,WindowSizeChange:5},En=b({id:as(),data:K(m)},{littleEndian:!0}),ht,ut,Qt,Jt,er,De,In=class In{constructor(e){a(this,ht);a(this,ut);a(this,Qt);a(this,Jt);a(this,er);a(this,De,new f);l(this,ht,e);let t,n;l(this,Jt,new q(i=>{t=i})),l(this,er,new q(i=>{n=i})),e.readable.pipeThrough(new wn(En)).pipeTo(new N({write:async i=>{switch(i.id){case dt.Exit:s(this,De).resolve(i.data[0]);break;case dt.Stdout:await t.enqueue(i.data);break;case dt.Stderr:await n.enqueue(i.data);break}}})).then(()=>{t.close(),n.close(),s(this,De).reject(new Error("Socket ended without exit message"))},i=>{t.error(i),n.error(i),s(this,De).reject(i)}),l(this,ut,s(this,ht).writable.getWriter()),l(this,Qt,new V.WritableStream({write:async i=>{await s(this,ut).write(En.serialize({id:dt.Stdin,data:i}))}}))}static isSupported(e){return e.canUseFeature(x.ShellV2)}static async pty(e,t){return new In(await e.createSocket(`shell,v2,pty:${t}`))}static async raw(e,t){return new In(await e.createSocket(`shell,v2,raw:${t}`))}get stdin(){return s(this,Qt)}get stdout(){return s(this,Jt)}get stderr(){return s(this,er)}get exit(){return s(this,De).promise}async resize(e,t){await s(this,ut).write(En.serialize({id:dt.WindowSizeChange,data:k(`${e}x${t},0x0\0`)}))}kill(){return s(this,ht).close()}};ht=new WeakMap,ut=new WeakMap,Qt=new WeakMap,Jt=new WeakMap,er=new WeakMap,De=new WeakMap;var Xt=In;var Io={protocols:[Xt,lt]},tr,oi,Le=class extends se{constructor(){super(...arguments);a(this,tr)}shell(t,n){return y(this,tr,oi).call(this,"pty",t,n)}spawn(t,n){return y(this,tr,oi).call(this,"raw",t,n)}async spawnAndWait(t,n){let i=await this.spawn(t,n),[o,c,d]=await Promise.all([i.stdout.pipeThrough(new $t).pipeThrough(new Re),i.stderr.pipeThrough(new $t).pipeThrough(new Re),i.exit]);return{stdout:o,stderr:c,exitCode:d}}async spawnAndWaitLegacy(t){let{stdout:n}=await this.spawnAndWait(t,{protocols:[lt]});return n}};tr=new WeakSet,oi=async function(t,n,i){let{protocols:o}={...Io,...i},c;for(let d of o)if(await d.isSupported(this.adb)){c=d;break}if(!c)throw new Error("No specified protocol is supported by the device");return Array.isArray(n)?n=n.join(" "):n===void 0&&(n=""),await c[t](this.adb,n)};function pt(r){let e="";e+="'";let t=0;for(;;){let n=r.indexOf("'",t);if(n===-1){e+=r.substring(t);break}e+=r.substring(t,n),e+=String.raw`'\''`,t=n+1}return e+="'",e}function vo(r){let e=new Uint8Array(r.length);for(let t=0;t<r.length;t+=1)e[t]=r.charCodeAt(t);return e}function S(r){let e=vo(r);return tt(e,0)}var z={Entry:S("DENT"),Entry2:S("DNT2"),Lstat:S("STAT"),Stat:S("STA2"),Lstat2:S("LST2"),Done:S("DONE"),Data:S("DATA"),Ok:S("OKAY"),Fail:S("FAIL")},vn=class extends Error{},ai=b({message:we(m)},{littleEndian:!0,postDeserialize(r){throw new vn(r.message)}});async function Pe(r,e,t){typeof e=="string"&&(e=S(e));let n=await r.readExactly(4);switch(tt(n,0)){case z.Fail:throw await ai.deserialize(r),new Error("Unreachable");case e:return await t.deserialize(r);default:throw new Error(`Expected '${e}', but got '${W(n)}'`)}}async function*Ue(r,e,t){for(typeof e=="string"&&(e=S(e));;){let n=await r.readExactly(4);switch(tt(n,0)){case z.Fail:throw await ai.deserialize(r),new Error("Unreachable");case z.Done:await r.readExactly(t.size);return;case e:yield await t.deserialize(r);break;default:throw new Error(`Expected '${e}' or '${z.Done}', but got '${W(n)}'`)}}}var D={List:S("LIST"),ListV2:S("LIS2"),Send:S("SEND"),SendV2:S("SND2"),Lstat:S("STAT"),Stat:S("STA2"),LstatV2:S("LST2"),Data:S("DATA"),Done:S("DONE"),Receive:S("RECV")},ci=b({id:m,arg:m},{littleEndian:!0});async function P(r,e,t){if(typeof e=="string"&&(e=S(e)),typeof t=="number"){await r.write(ci.serialize({id:e,arg:t}));return}typeof t=="string"&&(t=k(t)),await r.write(ci.serialize({id:e,arg:t.length})),await r.write(t)}var An={Directory:4,File:8,Link:10},rr=b({mode:m,size:m,mtime:m},{littleEndian:!0,extra:{get type(){return this.mode>>12},get permission(){return this.mode&4095}},postDeserialize(r){if(r.mode===0&&r.size===0&&r.mtime===0)throw new Error("lstat error");return r}}),kn={SUCCESS:0,EACCES:13,EEXIST:17,EFAULT:14,EFBIG:27,EINTR:4,EINVAL:22,EIO:5,EISDIR:21,ELOOP:40,EMFILE:24,ENAMETOOLONG:36,ENFILE:23,ENOENT:2,ENOMEM:12,ENOSPC:28,ENOTDIR:20,EOVERFLOW:75,EPERM:1,EROFS:30,ETXTBSY:26},Ao=Object.fromEntries(Object.entries(kn).map(([r,e])=>[e,r])),mt=b({error:m(),dev:ke,ino:ke,mode:m,nlink:m,uid:m,gid:m,size:ke,atime:ke,mtime:ke,ctime:ke},{littleEndian:!0,extra:{get type(){return this.mode>>12},get permission(){return this.mode&4095}},postDeserialize(r){if(r.error)throw new Error(Ao[r.error]);return r}});async function li(r,e,t){let n=await r.lock();try{if(t)return await P(n,D.LstatV2,e),await Pe(n,z.Lstat2,mt);{await P(n,D.Lstat,e);let i=await Pe(n,z.Lstat,rr);return{mode:i.mode,size:BigInt(i.size),mtime:BigInt(i.mtime),get type(){return i.type},get permission(){return i.permission}}}}finally{n.release()}}async function di(r,e){let t=await r.lock();try{return await P(t,D.Stat,e),await Pe(t,z.Stat,mt)}finally{t.release()}}var xs=b({...rr.fields,name:we(m)},{littleEndian:!0,extra:rr.extra}),fs=b({...mt.fields,name:we(m)},{littleEndian:!0,extra:mt.extra});async function*bs(r,e){let t=await r.lock();try{await P(t,D.ListV2,e);for await(let n of Ue(t,z.Entry2,fs))n.error===kn.SUCCESS&&(yield n)}finally{t.release()}}async function*Ss(r,e){let t=await r.lock();try{await P(t,D.List,e);for await(let n of Ue(t,z.Entry,xs))yield n}finally{t.release()}}async function*hi(r,e,t){if(t)yield*bs(r,e);else for await(let n of Ss(r,e))yield{mode:n.mode,size:BigInt(n.size),mtime:BigInt(n.mtime),get type(){return n.type},get permission(){return n.permission},name:n.name}}var ui=b({data:K(m)},{littleEndian:!0});async function*Es(r,e){let t=await r.lock(),n=!1;try{await P(t,D.Receive,e);for await(let i of Ue(t,z.Data,ui))yield i.data;n=!0}catch(i){throw n=!0,i}finally{if(!n)for await(let i of Ue(t,z.Data,ui));t.release()}}function pi(r,e){return new q(async t=>{for await(let n of Es(r,e))await t.enqueue(n)})}var wi=64*1024,Is=b({unused:m},{littleEndian:!0});async function vs(r,e,t,n){let i=new Q;e.pipeThrough(new un(t,!0)).pipeTo(new V.WritableStream({write(o){return P(r,D.Data,o)}}),{signal:i.signal}).then(async()=>{await P(r,D.Done,n),await r.flush()},ii),await Pe(r,z.Ok,Is).catch(o=>{throw i.abort(),o})}async function As({socket:r,filename:e,file:t,type:n=An.File,permission:i=438,mtime:o=Date.now()/1e3|0,packetSize:c=wi}){let d=await r.lock();try{let p=n<<12|i,h=`${e},${p.toString()}`;await P(d,D.Send,h),await vs(d,t,c,o)}finally{d.release()}}var mi={None:0,Brotli:1,Lz4:2,Zstd:4,DryRun:2147483648},ks=b({id:m,mode:m,flags:m()},{littleEndian:!0});async function Cs({socket:r,filename:e,file:t,type:n=An.File,permission:i=438,mtime:o=Date.now()/1e3|0,packetSize:c=wi,dryRun:d=!1}){let p=await r.lock();try{await P(p,D.SendV2,e);let h=n<<12|i,w=mi.None;d&&(w|=mi.DryRun),await p.write(ks.serialize({id:D.SendV2,mode:h,flags:w})),await vs(p,t,c,o)}finally{p.release()}}function yi(r){if(r.v2)return Cs(r);if(r.dryRun)throw new Error("dryRun is not supported in v1");return As(r)}var ir,_e,sr,We,qe,or,gi,Cn=class{constructor(e,t,n,i){a(this,or);a(this,ir);a(this,_e);a(this,sr);a(this,We,new ot);a(this,qe);l(this,ir,e),l(this,_e,t),l(this,sr,i),l(this,qe,new qt(n))}get position(){return s(this,_e).position}async flush(){try{await s(this,We).wait();let e=s(this,qe).flush();e&&await y(this,or,gi).call(this,e)}finally{s(this,We).notifyOne()}}async write(e){try{await s(this,We).wait();for(let t of s(this,qe).push(e))await y(this,or,gi).call(this,t)}finally{s(this,We).notifyOne()}}async readExactly(e){return await this.flush(),await s(this,_e).readExactly(e)}release(){s(this,qe).flush(),s(this,sr).notifyOne()}async close(){await s(this,_e).cancel()}};ir=new WeakMap,_e=new WeakMap,sr=new WeakMap,We=new WeakMap,qe=new WeakMap,or=new WeakSet,gi=function(e){return E.WritableStream.write(s(this,ir),e)};var ar,cr,wt,nr=class{constructor(e,t){a(this,ar,new ot);a(this,cr);a(this,wt);l(this,cr,e),l(this,wt,new Cn(e.writable.getWriter(),new O(e.readable),t,s(this,ar)))}async lock(){return await s(this,ar).wait(),s(this,wt)}async close(){await s(this,wt).close(),await s(this,cr).close()}};ar=new WeakMap,cr=new WeakMap,wt=new WeakMap;function Ns(r){let e=r.lastIndexOf("/");if(e===-1)throw new Error("Invalid path");return e===0?"/":r.substring(0,e)}var Oe,dr,hr,ur,pr,lr=class{constructor(e,t){u(this,"_adb");u(this,"_socket");a(this,Oe);a(this,dr);a(this,hr);a(this,ur);a(this,pr);this._adb=e,this._socket=new nr(t,e.maxPayloadSize),l(this,Oe,e.canUseFeature(x.StatV2)),l(this,dr,e.canUseFeature(x.ListV2)),l(this,hr,e.canUseFeature(x.FixedPushMkdir)),l(this,ur,e.canUseFeature(x.SendReceiveV2)),l(this,pr,this._adb.canUseFeature(x.ShellV2)&&!this.fixedPushMkdir)}get supportsStat(){return s(this,Oe)}get supportsListV2(){return s(this,dr)}get fixedPushMkdir(){return s(this,hr)}get supportsSendReceiveV2(){return s(this,ur)}get needPushMkdirWorkaround(){return s(this,pr)}async lstat(e){return await li(this._socket,e,s(this,Oe))}async stat(e){if(!s(this,Oe))throw new Error("Not supported");return await di(this._socket,e)}async isDirectory(e){try{return await this.lstat(e+"/"),!0}catch{return!1}}opendir(e){return hi(this._socket,e,this.supportsListV2)}async readdir(e){let t=[];for await(let n of this.opendir(e))t.push(n);return t}read(e){return pi(this._socket,e)}async write(e){this.needPushMkdirWorkaround&&await this._adb.subprocess.spawnAndWait(["mkdir","-p",pt(Ns(e.filename))]),await yi({v2:this.supportsSendReceiveV2,socket:this._socket,...e})}lockSocket(){return this._socket.lock()}dispose(){return this._socket.close()}};Oe=new WeakMap,dr=new WeakMap,hr=new WeakMap,ur=new WeakMap,pr=new WeakMap;function Rs(r){if(!(!r||r==="0"))return Number.parseInt(r,10)}var mr=class extends se{async getListenAddresses(){let e=await this.adb.getProp("service.adb.listen_addrs"),t=await this.adb.getProp("service.adb.tcp.port"),n=await this.adb.getProp("persist.adb.tcp.port");return{serviceListenAddresses:e!=""?e.split(","):[],servicePort:Rs(t),persistPort:Rs(n)}}async setPort(e){if(e<=0)throw new TypeError(`Invalid port ${e}`);let t=await this.adb.createSocketAndWait(`tcpip:${e}`);if(t!==`restarting in TCP mode port: ${e}
+`)throw new Error(t);return t}async disable(){let e=await this.adb.createSocketAndWait("usb:");if(e!==`restarting in USB mode
+`)throw new Error(e);return e}};var xi=class{constructor(e){u(this,"transport");u(this,"subprocess");u(this,"power");u(this,"reverse");u(this,"tcpip");this.transport=e,this.subprocess=new Le(this),this.power=new Kt(this),this.reverse=new Gt(this),this.tcpip=new mr(this)}get serial(){return this.transport.serial}get maxPayloadSize(){return this.transport.maxPayloadSize}get banner(){return this.transport.banner}get disconnected(){return this.transport.disconnected}get clientFeatures(){return this.transport.clientFeatures}get deviceFeatures(){return this.banner.features}canUseFeature(e){return this.clientFeatures.includes(e)&&this.deviceFeatures.includes(e)}async createSocket(e){return this.transport.connect(e)}async createSocketAndWait(e){return await(await this.createSocket(e)).readable.pipeThrough(new $t).pipeThrough(new Re)}async getProp(e){return(await this.subprocess.spawnAndWaitLegacy(["getprop",e])).trim()}async rm(e,t){let n=["rm"];if(t?.recursive&&n.push("-r"),t?.force&&n.push("-f"),Array.isArray(e))for(let o of e)n.push(pt(o));else n.push(pt(e));return n.push("</dev/null"),await this.subprocess.spawnAndWaitLegacy(n)}async sync(){let e=await this.createSocket("sync:");return new lr(this,e)}async framebuffer(){return ei(this)}async close(){await this.transport.close()}};var wr={Product:"ro.product.name",Model:"ro.product.model",Device:"ro.product.device",Features:"features"},yr,gr,xr,fr,fi=class fi{constructor(e,t,n,i){a(this,yr);a(this,gr);a(this,xr);a(this,fr,[]);l(this,yr,e),l(this,gr,t),l(this,xr,n),l(this,fr,i)}static parse(e){let t,n,i,o=[],c=e.split("::");if(c.length>1){let d=c[1];for(let p of d.split(";")){if(!p)continue;let h=p.split("=");if(h.length!==2)continue;let[w,g]=h;switch(w){case wr.Product:t=g;break;case wr.Model:n=g;break;case wr.Device:i=g;break;case wr.Features:o=g.split(",");break}}}return new fi(t,n,i,o)}get product(){return s(this,yr)}get model(){return s(this,gr)}get device(){return s(this,xr)}get features(){return s(this,fr)}};yr=new WeakMap,gr=new WeakMap,xr=new WeakMap,fr=new WeakMap;var Ve=fi;function Rn(r,e,t){let n=0n;for(let i=e;i<e+t;i+=8){n<<=64n;let o=is(r,i);n|=o}return n}function Tn(r,e,t,n,i){if(i)for(;n>0n;)Gi(r,e,n),e+=8,n>>=64n;else{let o=e+t-8;for(;n>0n;)Yi(r,o,n),o-=8,n>>=64n}}var ko=38,Co=2048/8,No=303,Ro=2048/8;function Ei(r){let e=Rn(r,ko,Co),t=Rn(r,No,Ro);return[e,t]}function Ts(r,e){let t=r%e;return t>0?t:t+(e>0?e:-e)}function zs(r,e){if(r=Ts(r,e),!r||e<2)return NaN;let t=[],n=e;for(;n;)[r,n]=[n,r%n],t.push({a:r,b:n});if(r!==1)return NaN;let i=1,o=0;for(let c=t.length-2;c>=0;c-=1)[i,o]=[o,i-o*Math.floor(t[c].a/t[c].b)];return Ts(o,e)}var Me=2048/8,To=Me/4;function zn(){return 8+Me+Me+4}function Ii(r,e){let t,n=zn();if(!e)e=new Uint8Array(n),t="Uint8Array";else{if(e.length<n)throw new TypeError("output buffer is too small");t="number"}let i=new DataView(e.buffer,e.byteOffset,e.length),o=0;i.setUint32(o,To,!0),o+=4;let[c]=Ei(r),d=-zs(Number(c%2n**32n),2**32);i.setInt32(o,d,!0),o+=4,Tn(e,o,Me,c,!0),o+=Me;let p=2n**4096n%c;return Tn(e,o,Me,p,!0),o+=Me,i.setUint32(o,65537,!0),o+=4,t==="Uint8Array"?e:n}function Bs(r,e,t){if(t===1n)return 0n;let n=1n;for(r=r%t;e>0n;)BigInt.asUintN(1,e)===1n&&(n=n*r%t),r=r*r%t,e>>=1n;return n}var bi=20,Si=48,Ds=4,Ls=5,Ps=6,Nn=new Uint8Array([Si,13+bi,Si,9,Ps,5,1*40+3,14,3,2,26,Ls,0,Ds,bi]);function vi(r,e){let[t,n]=Ei(r),i=new Uint8Array(256),o=0;i[o]=0,o+=1,i[o]=1,o+=1;let c=i.length-Nn.length-e.length-1;for(;o<c;)i[o]=255,o+=1;i[o]=0,o+=1,i.set(Nn,o),o+=Nn.length,i.set(e,o);let d=Bs(Rn(i,0,i.length),n,t);return Tn(i,0,i.length,d,!1),i}var A={Auth:1213486401,Close:1163086915,Connect:1314410051,Okay:1497451343,Open:1313165391,Write:1163154007},yt=b({command:m,arg0:m,arg1:m,payloadLength:m,checksum:m,magic:cs},{littleEndian:!0}),zo=b({...yt.fields,payload:K("payloadLength")},{littleEndian:!0});function Sr(r){return r.reduce((e,t)=>e+t,0)}var br=class extends an{constructor(){let e=new Uint8Array(yt.size);super({transform:async(t,n)=>{await t.tryConsume(async i=>{let o=i;o.payloadLength=o.payload.length,yt.serialize(o,e),await E.ReadableStream.enqueue(n,e),o.payloadLength&&await E.ReadableStream.enqueue(n,o.payload)})}})}};var Er={Token:1,Signature:2,PublicKey:3},Us=async function*(r,e){for await(let t of r.iterateKeys()){let n=await e();if(n.arg0!==Er.Token)return;let i=vi(t.buffer,n.payload);yield{command:A.Auth,arg0:Er.Signature,arg1:0,payload:i}}},_s=async function*(r,e){if((await e()).arg0!==Er.Token)return;let n;for await(let p of r.iterateKeys()){n=p;break}n||(n=await r.generateKey());let i=zn(),[o]=fn(i),c=n.name?.length?k(n.name):C,d=new Uint8Array(o+(c.length?c.length+1:0)+1);Ii(n.buffer,d),ri(d.subarray(0,i),d),c.length&&(d[o]=32,d.set(c,o+1)),yield{command:A.Auth,arg0:Er.PublicKey,arg1:0,payload:d}},Ai=[Us,_s],vr,gt,$e,Bn,Dn,Ws,Ir=class{constructor(e,t){a(this,Dn);u(this,"authenticators");a(this,vr);a(this,gt,new f);a(this,$e);a(this,Bn,()=>s(this,gt).promise);this.authenticators=e,l(this,vr,t)}async process(e){s(this,$e)||l(this,$e,y(this,Dn,Ws).call(this)),s(this,gt).resolve(e);let t=await s(this,$e).next();if(t.done)throw new Error("No authenticator can handle the request");return t.value}dispose(){s(this,$e)?.return?.()}};vr=new WeakMap,gt=new WeakMap,$e=new WeakMap,Bn=new WeakMap,Dn=new WeakSet,Ws=async function*(){for(let e of this.authenticators)for await(let t of e(s(this,vr),s(this,Bn)))l(this,gt,new f),yield t};var Fe,Ar,xt,kr,Cr,Nr,Rr,Ke,le,Pn,qs,ft=class{constructor(e){a(this,Pn);a(this,Fe);u(this,"localId");u(this,"remoteId");u(this,"localCreated");u(this,"service");a(this,Ar);a(this,xt);a(this,kr);u(this,"writable");a(this,Cr,!1);a(this,Nr,new f);a(this,Rr);a(this,Ke);a(this,le,0);l(this,Fe,e.dispatcher),this.localId=e.localId,this.remoteId=e.remoteId,this.localCreated=e.localCreated,this.service=e.service,l(this,Ar,new q(t=>{l(this,xt,t)})),this.writable=new V.WritableStream({start:t=>{l(this,kr,t),t.signal.addEventListener("abort",()=>{s(this,Ke)?.reject(t.signal.reason)})},write:async t=>{let n=t.length,i=s(this,Fe).options.maxPayloadSize;for(let o=0,c=i;o<n;o=c,c+=i){let d=t.subarray(o,c);await y(this,Pn,qs).call(this,d)}}}),l(this,Rr,new Ln(this)),l(this,le,e.availableWriteBytes)}get readable(){return s(this,Ar)}get closed(){return s(this,Nr).promise}get socket(){return s(this,Rr)}async enqueue(e){await s(this,xt).enqueue(e)}ack(e){l(this,le,s(this,le)+e),s(this,Ke)?.resolve()}async close(){if(!s(this,Cr)){l(this,Cr,!0),s(this,Ke)?.reject(new Error("Socket closed"));try{s(this,kr).error(new Error("Socket closed"))}catch{}await s(this,Fe).sendPacket(A.Close,this.localId,this.remoteId,C)}}dispose(){s(this,xt).close(),s(this,Nr).resolve()}};Fe=new WeakMap,Ar=new WeakMap,xt=new WeakMap,kr=new WeakMap,Cr=new WeakMap,Nr=new WeakMap,Rr=new WeakMap,Ke=new WeakMap,le=new WeakMap,Pn=new WeakSet,qs=async function(e){let t=e.length;for(;s(this,le)<t;){let n=new f;l(this,Ke,n),await n.promise}s(this,le)===1/0?l(this,le,-1):l(this,le,s(this,le)-t),await s(this,Fe).sendPacket(A.Write,this.localId,this.remoteId,e)};var $,Ln=class{constructor(e){a(this,$);l(this,$,e)}get localId(){return s(this,$).localId}get remoteId(){return s(this,$).remoteId}get localCreated(){return s(this,$).localCreated}get service(){return s(this,$).service}get readable(){return s(this,$).readable}get writable(){return s(this,$).writable}get closed(){return s(this,$).closed}close(){return s(this,$).close()}};$=new WeakMap;var be,Y,je,zr,bt,He,Br,L,Os,Vs,ki,Ms,$s,Ci,Tr=class{constructor(e,t){a(this,L);a(this,be,new sn(1));a(this,Y,new Map);a(this,je);u(this,"options");a(this,zr,!1);a(this,bt,new f);a(this,He,new Map);a(this,Br,new Q);this.options=t,this.options.initialDelayedAckBytes<0&&(this.options.initialDelayedAckBytes=0),e.readable.pipeTo(new N({write:async n=>{switch(n.command){case A.Close:await y(this,L,Os).call(this,n);break;case A.Okay:y(this,L,Vs).call(this,n);break;case A.Open:await y(this,L,Ms).call(this,n);break;case A.Write:await y(this,L,$s).call(this,n);break;default:throw new Error(`Unknown command: ${n.command.toString(16)}`)}}}),{preventCancel:t.preserveConnection??!1,signal:s(this,Br).signal}).then(()=>{y(this,L,Ci).call(this)},n=>{s(this,zr)||s(this,bt).reject(n),y(this,L,Ci).call(this)}),l(this,je,e.writable.getWriter())}get disconnected(){return s(this,bt).promise}async createSocket(e){this.options.appendNullToServiceString&&(e+="\0");let[t,n]=s(this,be).add();await this.sendPacket(A.Open,t,this.options.initialDelayedAckBytes,e);let{remoteId:i,availableWriteBytes:o}=await n,c=new ft({dispatcher:this,localId:t,remoteId:i,localCreated:!0,service:e,availableWriteBytes:o});return s(this,Y).set(t,c),c.socket}addReverseTunnel(e,t){s(this,He).set(e,t)}removeReverseTunnel(e){s(this,He).delete(e)}clearReverseTunnels(){s(this,He).clear()}async sendPacket(e,t,n,i){if(typeof i=="string"&&(i=k(i)),i.length>this.options.maxPayloadSize)throw new TypeError("payload too large");await E.WritableStream.write(s(this,je),{command:e,arg0:t,arg1:n,payload:i,checksum:this.options.calculateChecksum?Sr(i):0,magic:e^4294967295})}async close(){await Promise.all(Array.from(s(this,Y).values(),e=>e.close())),l(this,zr,!0),s(this,Br).abort(),this.options.preserveConnection?s(this,je).releaseLock():await s(this,je).close()}};be=new WeakMap,Y=new WeakMap,je=new WeakMap,zr=new WeakMap,bt=new WeakMap,He=new WeakMap,Br=new WeakMap,L=new WeakSet,Os=async function(e){if(e.arg0===0&&s(this,be).reject(e.arg1,new Error("Socket open failed")))return;let t=s(this,Y).get(e.arg1);if(t){await t.close(),t.dispose(),s(this,Y).delete(e.arg1);return}},Vs=function(e){let t;if(this.options.initialDelayedAckBytes!==0){if(e.payload.length!==4)throw new Error("Invalid OKAY packet. Payload size should be 4");t=tt(e.payload,0)}else{if(e.payload.length!==0)throw new Error("Invalid OKAY packet. Payload size should be 0");t=1/0}if(s(this,be).resolve(e.arg1,{remoteId:e.arg0,availableWriteBytes:t}))return;let n=s(this,Y).get(e.arg1);if(n){n.ack(t);return}this.sendPacket(A.Close,e.arg1,e.arg0,C)},ki=function(e,t,n){let i;return this.options.initialDelayedAckBytes!==0?(i=new Uint8Array(4),ts(i,0,n)):i=C,this.sendPacket(A.Okay,e,t,i)},Ms=async function(e){let[t]=s(this,be).add();s(this,be).resolve(t,void 0);let n=e.arg0,i=e.arg1,o=W(e.payload);if(o.endsWith("\0")&&(o=o.substring(0,o.length-1)),this.options.initialDelayedAckBytes===0){if(i!==0)throw new Error("Invalid OPEN packet. arg1 should be 0");i=1/0}else if(i===0)throw new Error("Invalid OPEN packet. arg1 should be greater than 0");let c=s(this,He).get(o);if(!c){await this.sendPacket(A.Close,0,n,C);return}let d=new ft({dispatcher:this,localId:t,remoteId:n,localCreated:!1,service:o,availableWriteBytes:i});try{await c(d.socket),s(this,Y).set(t,d),await y(this,L,ki).call(this,t,n,this.options.initialDelayedAckBytes)}catch{await this.sendPacket(A.Close,0,n,C)}},$s=async function(e){let t=s(this,Y).get(e.arg1);if(!t)throw new Error(`Unknown local socket id: ${e.arg1}`);let n=!1,i=[(async()=>{await t.enqueue(e.payload),await y(this,L,ki).call(this,e.arg1,e.arg0,e.payload.length),n=!0})()];this.options.readTimeLimit&&i.push((async()=>{if(await Mi(this.options.readTimeLimit),!n)throw new Error(`readable of \`${t.service}\` has stalled for ${this.options.readTimeLimit} milliseconds`)})()),await Promise.race(i)},Ci=function(){for(let e of s(this,Y).values())e.dispose();s(this,bt).resolve()};var Fs=16777217,Ni=[x.ShellV2,x.Cmd,x.StatV2,x.ListV2,x.FixedPushMkdir,"apex",x.Abb,"fixed_push_symlink_timestamp",x.AbbExec,"remount_shell","track_app",x.SendReceiveV2,"sendrecv_v2_brotli","sendrecv_v2_lz4","sendrecv_v2_zstd","sendrecv_v2_dry_run_send",x.DelayedAck],Ks=32*1024*1024,Lr,Z,Pr,Ur,St,_r,Ri=class Ri{constructor({serial:e,connection:t,version:n,banner:i,features:o=Ni,initialDelayedAckBytes:c,...d}){a(this,Lr);a(this,Z);a(this,Pr);a(this,Ur);a(this,St);a(this,_r);if(l(this,Pr,e),l(this,Lr,t),l(this,St,Ve.parse(i)),l(this,_r,o),o.includes(x.DelayedAck)){if(c<=0)throw new TypeError("`initialDelayedAckBytes` must be greater than 0 when DelayedAck feature is enabled.");s(this,St).features.includes(x.DelayedAck)||(c=0)}else c=0;let p,h;n>=Fs?(p=!1,h=!1):(p=!0,h=!0),l(this,Z,new Tr(t,{calculateChecksum:p,appendNullToServiceString:h,initialDelayedAckBytes:c,...d})),l(this,Ur,n)}static async authenticate({serial:e,connection:t,credentialStore:n,authenticators:i=Ai,features:o=Ni,initialDelayedAckBytes:c=Ks,...d}){let p=16777217,h=1024*1024,w=new f,g=new Ir(i,n),I=new Q,T=t.readable.pipeTo(new N({async write(B){switch(B.command){case A.Connect:p=Math.min(p,B.arg0),h=Math.min(h,B.arg1),w.resolve(W(B.payload));break;case A.Auth:{let so=await g.process(B);await Wi(so);break}default:break}}}),{preventCancel:!0,signal:I.signal}).then(()=>{w.reject(new Error("Connection closed unexpectedly"))},B=>{w.reject(B)}),nn=t.writable.getWriter();async function Wi(B){B.checksum=Sr(B.payload),B.magic=B.command^4294967295,await E.WritableStream.write(nn,B)}let $n=o.slice();if(c<=0){let B=o.indexOf(x.DelayedAck);B!==-1&&$n.splice(B,1)}let qi;try{await Wi({command:A.Connect,arg0:p,arg1:h,payload:k(`host::features=${$n.join(",")}`)}),qi=await w.promise}finally{I.abort(),nn.releaseLock(),await T}return new Ri({serial:e,connection:t,version:p,maxPayloadSize:h,banner:qi,features:$n,initialDelayedAckBytes:c,...d})}get connection(){return s(this,Lr)}get serial(){return s(this,Pr)}get protocolVersion(){return s(this,Ur)}get maxPayloadSize(){return s(this,Z).options.maxPayloadSize}get banner(){return s(this,St)}get disconnected(){return s(this,Z).disconnected}get clientFeatures(){return s(this,_r)}connect(e){return s(this,Z).createSocket(e)}addReverseTunnel(e,t){return t||(t=`localabstract:reverse_${Math.random().toString().substring(2)}`),s(this,Z).addReverseTunnel(t,e),t}removeReverseTunnel(e){s(this,Z).removeReverseTunnel(e)}clearReverseTunnels(){s(this,Z).clearReverseTunnels()}close(){return s(this,Z).close()}};Lr=new WeakMap,Z=new WeakMap,Pr=new WeakMap,Ur=new WeakMap,St=new WeakMap,_r=new WeakMap;var Dr=Ri;function js(r,e){r[e]=r[r.length-1],r.length-=1}var qr,Et,X,de,Hs,Gs,Ti,Wr=class{constructor(e){a(this,de);u(this,"current",[]);a(this,qr);a(this,Et);a(this,X,[]);l(this,qr,e)}async createObserver(e){if(e?.signal?.aborted)throw e.signal.reason;s(this,Et)??l(this,Et,y(this,de,Gs).call(this));let t=await s(this,Et);if(e?.signal?.aborted)throw await y(this,de,Ti).call(this,t),e.signal.reason;let n=new G,i=new G,o=new G,c=new G,d={onDeviceAdd:n,onDeviceRemove:i,onListChange:o,onError:c};s(this,X).push(d);let p=new jt(e),h=async()=>{let g=s(w,X).indexOf(d);g!==-1&&(js(s(this,X),g),await y(this,de,Ti).call(this,t),p.unref())};e?.signal?.addEventListener("abort",()=>void h());let w=this;return{onDeviceAdd:n.event,onDeviceRemove:i.event,onListChange:o.event,onError:c.event,get current(){return w.current},stop:h}}};qr=new WeakMap,Et=new WeakMap,X=new WeakMap,de=new WeakSet,Hs=async function(e){try{for(;;){let t=await e.readString(),n=Ge.parseDeviceList(t),i=[];for(let o of n){let c=this.current.findIndex(d=>d.transportId===o.transportId);if(c===-1){i.push(o);continue}js(this.current,c)}if(i.length)for(let o of s(this,X))o.onDeviceAdd.fire(i);if(this.current.length)for(let o of s(this,X))o.onDeviceRemove.fire(this.current);this.current=n;for(let o of s(this,X))o.onListChange.fire(this.current)}}catch(t){for(let n of s(this,X))n.onError.fire(t)}},Gs=async function(){let e=await s(this,qr).createConnection("host:track-devices-l",{unref:!0});return y(this,de,Hs).call(this,e),e},Ti=async function(e){s(this,X).length===0&&(l(this,Et,void 0),await e.dispose())};var Bo=k("OKAY"),Un=k("FAIL"),Se,Ee,Ye,It=class{constructor(e){a(this,Se);a(this,Ee);a(this,Ye);u(this,"readString",v(function*(e){let t=yield*e(this.readExactly(4)),n=ce(t);if(n===0)return"";{let i=new Hn,o="",c=s(this,Ee).iterateExactly(n);for(;;){let{done:d,value:p}=c.next();if(d)break;o+=i.decode(yield*e(p),{stream:!0})}return o+=i.decode(),o}}));l(this,Se,e),l(this,Ee,new O(e.readable)),l(this,Ye,e.writable.getWriter())}readExactly(e){return s(this,Ee).readExactly(e)}async readOkay(){let e=await this.readExactly(4);if(!xe(e,Bo)){if(xe(e,Un)){let t=await this.readString();throw new Error(t)}throw new Error(`Unexpected response: ${W(e)}`)}}async writeString(e){let t=k(e),n=new Uint8Array(4+t.length);ni(n,0,t.length),n.set(t,4),await s(this,Ye).write(n)}release(){return s(this,Ye).releaseLock(),{readable:s(this,Ee).release(),writable:s(this,Se).writable,closed:s(this,Se).closed,close:()=>s(this,Se).close()}}async dispose(){ln(s(this,Ee)),cn(s(this,Ye)),await s(this,Se).close()}};Se=new WeakMap,Ee=new WeakMap,Ye=new WeakMap;var Ys=[x.ShellV2,x.Cmd,x.StatV2,x.ListV2,x.FixedPushMkdir,"apex",x.Abb,"fixed_push_symlink_timestamp",x.AbbExec,"remount_shell","track_app",x.SendReceiveV2,"sendrecv_v2_brotli","sendrecv_v2_lz4","sendrecv_v2_zstd","sendrecv_v2_dry_run_send"],Ie,vt,Vr,Mr,Or=class{constructor(e,t,n,i,o){a(this,Ie);u(this,"serial");u(this,"transportId");u(this,"maxPayloadSize",1*1024*1024);u(this,"banner");a(this,vt,[]);a(this,Vr,new f);a(this,Mr);l(this,Ie,e),this.serial=t,this.banner=n,this.transportId=i,l(this,Mr,Promise.race([s(this,Vr).promise,o]))}get disconnected(){return s(this,Mr)}get clientFeatures(){return Ys}async connect(e){let t=await s(this,Ie).createDeviceConnection({transportId:this.transportId},e);return s(this,vt).push(t),t}async addReverseTunnel(e,t){return await s(this,Ie).connector.addReverseTunnel(e,t)}async removeReverseTunnel(e){await s(this,Ie).connector.removeReverseTunnel(e)}async clearReverseTunnels(){await s(this,Ie).connector.clearReverseTunnels()}async close(){for(let e of s(this,vt))await e.close();s(this,vt).length=0,s(this,Vr).resolve()}};Ie=new WeakMap,vt=new WeakMap,Vr=new WeakMap,Mr=new WeakMap;var _n,$r,zi,Ze=class Ze{constructor(e){a(this,$r);u(this,"connector");u(this,"wireless",new Ze.WirelessCommands(this));u(this,"mDns",new Ze.MDnsCommands(this));a(this,_n,new Wr(this));this.connector=e}static parseDeviceList(e){let t=[];for(let n of e.split(`
+`)){if(!n)continue;let i=n.split(" ").filter(Boolean),o=i[0],c=i[1];if(c!=="device"&&c!=="unauthorized")continue;let d,p,h,w;for(let g=2;g<i.length;g+=1){let[I,T]=i[g].split(":");switch(I){case"product":d=T;break;case"model":p=T;break;case"device":h=T;break;case"transport_id":w=BigInt(T);break}}if(!w)throw new Error(`No transport id for device ${o}`);t.push({serial:o,authenticating:c==="unauthorized",product:d,model:p,device:h,transportId:w})}return t}static formatDeviceService(e,t){if(!e)return`host:${t}`;if("transportId"in e)return`host-transport-id:${e.transportId}:${t}`;if("serial"in e)return`host-serial:${e.serial}:${t}`;if("usb"in e)return`host-usb:${t}`;if("tcp"in e)return`host-local:${t}`;throw new TypeError("Invalid device selector")}async createConnection(e,t){let n=await this.connector.connect(t),i=new It(n);try{await i.writeString(e)}catch(o){throw await i.dispose(),o}try{return await Zs(()=>i.readOkay(),t?.signal),i}catch(o){throw await i.dispose(),o}}async getVersion(){let e=await this.createConnection("host:version");try{let t=ce(await e.readExactly(4));return ce(await e.readExactly(t))}finally{await e.dispose()}}async validateVersion(e){let t=await this.getVersion();if(t<e)throw new Error(`adb server version (${t}) doesn't match this client (${e})`)}async killServer(){await(await this.createConnection("host:kill")).dispose()}async getServerFeatures(){let e=await this.createConnection("host:host-features");try{return(await e.readString()).split(",")}finally{await e.dispose()}}async getDevices(){let e=await this.createConnection("host:devices-l");try{let t=await e.readString();return Ze.parseDeviceList(t)}finally{await e.dispose()}}async trackDevices(e){return s(this,_n).createObserver(e)}async reconnectDevice(e){let t=await this.createConnection(e==="offline"?"host:reconnect-offline":Ze.formatDeviceService(e,"reconnect"));try{await t.readString()}finally{await t.dispose()}}async getDeviceFeatures(e){let t=await this.createDeviceConnection(e,"host:features"),n=new It(t);try{let o=(await n.readString()).split(",");return{transportId:t.transportId,features:o}}finally{await n.dispose()}}async createDeviceConnection(e,t){let n,i;if(!e)await this.validateVersion(41),n="host:tport:any";else if("transportId"in e)n=`host:transport-id:${e.transportId}`,i=e.transportId;else if("serial"in e)await this.validateVersion(41),n=`host:tport:serial:${e.serial}`;else if("usb"in e)await this.validateVersion(41),n="host:tport:usb";else if("tcp"in e)await this.validateVersion(41),n="host:tport:local";else throw new TypeError("Invalid device selector");let o=await this.createConnection(n);try{await o.writeString(t)}catch(c){throw await o.dispose(),c}try{if(i===void 0){let d=await o.readExactly(8);i=ns(d,0)}await o.readOkay();let c=o.release();return{transportId:i,service:t,readable:c.readable,writable:c.writable,get closed(){return c.closed},async close(){await c.close()}}}catch(c){throw await o.dispose(),c}}async waitFor(e,t,n){return t==="disconnect"&&await this.validateVersion(41),y(this,$r,zi).call(this,e,t,n)}async waitForDisconnect(e,t){if(await this.getVersion()>=41)return y(this,$r,zi).call(this,{transportId:e},"disconnect",t);{let i=await this.trackDevices(t);return new Promise((o,c)=>{i.onDeviceRemove(d=>{d.some(p=>p.transportId===e)&&(i.stop(),o())}),i.onError(d=>{i.stop(),c(d)})})}}async createTransport(e){let{transportId:t,features:n}=await this.getDeviceFeatures(e),o=(await this.getDevices()).find(w=>w.transportId===t),c=new Ve(o?.product,o?.model,o?.device,n),d=new Q,p=this.waitForDisconnect(t,{unref:!0,signal:d.signal}),h=new Or(this,o?.serial??"",c,t,p);return h.disconnected.then(()=>d.abort(),()=>d.abort()),h}};_n=new WeakMap,$r=new WeakSet,zi=async function(e,t,n){let i;if(!e)i="any";else if("transportId"in e)i="any";else if("serial"in e)i="any";else if("usb"in e)i="usb";else if("tcp"in e)i="local";else throw new TypeError("Invalid device selector");let o=Ze.formatDeviceService(e,`wait-for-${i}-${t}`),c=await this.createConnection(o,n);try{await c.readOkay()}finally{await c.dispose()}};var Ge=Ze;async function Zs(r,...e){let t=new f;function n(){t.reject(this.reason)}try{for(let i of e)if(i){if(i.aborted)throw i.reason;i.addEventListener("abort",n)}return await Promise.race([r(),t.promise])}finally{for(let i of e)i&&i.removeEventListener("abort",n)}}(function(r){var c,d;class e extends Error{constructor(h){super(h),this.name="NetworkError"}}r.NetworkError=e;class t extends Error{constructor(h){super(h),this.name="UnauthorizedError"}}r.UnauthorizedError=t;class n extends Error{constructor(h){super(h),this.name="AlreadyConnectedError"}}r.AlreadyConnectedError=n;class i{constructor(h){a(this,c);l(this,c,h)}async pair(h,w){let g=await s(this,c).createConnection(`host:pair:${w}:${h}`);try{let I=await g.readExactly(4);if(xe(I,Un))throw new Error(await g.readString());let T=ce(I);await g.readExactly(T)}finally{await g.dispose()}}async connect(h){let w=await s(this,c).createConnection(`host:connect:${h}`);try{let g=await w.readString();switch(g){case`already connected to ${h}`:throw new r.AlreadyConnectedError(g);case`failed to connect to ${h}`:case`failed to authenticate to ${h}`:throw new r.UnauthorizedError(g);case`connected to ${h}`:return;default:throw new r.NetworkError(g)}}finally{await w.dispose()}}async disconnect(h){let w=await s(this,c).createConnection(`host:disconnect:${h}`);try{await w.readString()}finally{await w.dispose()}}}c=new WeakMap,r.WirelessCommands=i;class o{constructor(h){a(this,d);l(this,d,h)}async check(){let h=await s(this,d).createConnection("host:mdns:check");try{return!(await h.readString()).startsWith("ERROR:")}finally{await h.dispose()}}async getServices(){let h=await s(this,d).createConnection("host:mdns:services");try{return(await h.readString()).split(`
+`).filter(Boolean).map(g=>{let I=g.split("	");return{name:I[0],service:I[1],address:I[2]}})}finally{await h.dispose()}}}d=new WeakMap,r.MDnsCommands=o})(Ge||(Ge={}));var _i={};Fn(_i,{AdbDaemonWebUsbConnection:()=>qn,AdbDaemonWebUsbDevice:()=>J,AdbDaemonWebUsbDeviceManager:()=>Ui,AdbDaemonWebUsbDeviceObserver:()=>Qr,AdbDefaultInterfaceFilter:()=>Fr,findUsbEndpoints:()=>Di,findUsbInterface:()=>Js,getSerialNumber:()=>Wn,isErrorName:()=>At,isUsbInterfaceFilter:()=>Qs,matchFilter:()=>eo,matchFilters:()=>Xe,mergeDefaultAdbInterfaceFilter:()=>kt});function At(r,e){return typeof r=="object"&&r!==null&&"name"in r&&r.name===e}function Qs(r){return r.classCode!==void 0&&r.subclassCode!==void 0&&r.protocolCode!==void 0}function Do(r,e){return r.interfaceClass===e.classCode&&r.interfaceSubclass===e.subclassCode&&r.interfaceProtocol===e.protocolCode}function Js(r,e){for(let t of r.configurations)for(let n of t.interfaces)for(let i of n.alternates)if(Do(i,e))return{configuration:t,interface_:n,alternate:i}}function Xs(r){return r.toString(16).padStart(4,"0")}function Wn(r){return r.serialNumber?r.serialNumber:Xs(r.vendorId)+"x"+Xs(r.productId)}function Di(r){if(r.length===0)throw new TypeError("No endpoints given");let e,t;for(let n of r)switch(n.direction){case"in":if(e=n,t)return{inEndpoint:e,outEndpoint:t};break;case"out":if(t=n,e)return{inEndpoint:e,outEndpoint:t};break}throw e?t?new Error("unreachable"):new TypeError("No output endpoint found."):new TypeError("No input endpoint found.")}function eo(r,e){return e.vendorId!==void 0&&r.vendorId!==e.vendorId||e.productId!==void 0&&r.productId!==e.productId||e.serialNumber!==void 0&&Wn(r)!==e.serialNumber?!1:Qs(e)?Js(r,e)||!1:!0}function Xe(r,e,t){if(t&&t.length>0&&Xe(r,t))return!1;for(let n of e){let i=eo(r,n);if(i)return i}return!1}var Fr={classCode:255,subclassCode:66,protocolCode:1};function kt(r){return!r||r.length===0?[Fr]:r.map(e=>({...e,classCode:e.classCode??Fr.classCode,subclassCode:e.subclassCode??Fr.subclassCode,protocolCode:e.protocolCode??Fr.protocolCode}))}var Kr,ve,Li=class{constructor(e){a(this,Kr);a(this,ve);l(this,Kr,e),l(this,ve,0)}get position(){return s(this,ve)}readExactly(e){let t=s(this,Kr).subarray(s(this,ve),s(this,ve)+e);return l(this,ve,s(this,ve)+e),t}};Kr=new WeakMap,ve=new WeakMap;var Qe,Ae,jr,Hr,Gr,On,to,qn=class{constructor(e,t,n,i){a(this,On);a(this,Qe);a(this,Ae);a(this,jr);a(this,Hr);a(this,Gr);l(this,Qe,e),l(this,Ae,t),l(this,jr,n);let o=!1,c=new mn({close:async()=>{try{o=!0,await e.raw.close()}catch{}},dispose:()=>{o=!0,i.removeEventListener("disconnect",d)}});function d(h){h.device===e.raw&&c.dispose().catch(si)}i.addEventListener("disconnect",d),l(this,Hr,c.wrapReadable(new U({pull:async h=>{let w=await y(this,On,to).call(this);w?h.enqueue(w):h.close()}},{highWaterMark:0})));let p=n.packetSize-1;l(this,Gr,ms(c.createWritable(new V.WritableStream({write:async h=>{try{await e.raw.transferOut(n.endpointNumber,h),p&&!(h.length&p)&&await e.raw.transferOut(n.endpointNumber,C)}catch(w){if(o)return;throw w}}})),new br))}get device(){return s(this,Qe)}get inEndpoint(){return s(this,Ae)}get outEndpoint(){return s(this,jr)}get readable(){return s(this,Hr)}get writable(){return s(this,Gr)}};Qe=new WeakMap,Ae=new WeakMap,jr=new WeakMap,Hr=new WeakMap,Gr=new WeakMap,On=new WeakSet,to=async function(){try{for(;;){let e=await s(this,Qe).raw.transferIn(s(this,Ae).endpointNumber,s(this,Ae).packetSize);if(e.data.byteLength!==24)continue;let t=new Uint8Array(e.data.buffer),n=new Li(t),i=yt.deserialize(n);if(i.magic===(i.command^4294967295)){if(i.payloadLength!==0){let o=await s(this,Qe).raw.transferIn(s(this,Ae).endpointNumber,i.payloadLength);i.payload=new Uint8Array(o.data.buffer)}else i.payload=C;return i}}}catch(e){if(At(e,"NetworkError")&&(await new Promise(t=>{setTimeout(()=>{t()},100)}),closed))return;throw e}};var Yr,Zr,F,Xr,Vn,ro,Pi=class Pi{constructor(e,t,n){a(this,Vn);a(this,Yr);a(this,Zr);a(this,F);a(this,Xr);l(this,F,e),l(this,Xr,Wn(e)),l(this,Yr,t),l(this,Zr,n)}get raw(){return s(this,F)}get serial(){return s(this,Xr)}get name(){return s(this,F).productName}async connect(){let{inEndpoint:e,outEndpoint:t}=await y(this,Vn,ro).call(this);return new qn(this,e,t,s(this,Zr))}};Yr=new WeakMap,Zr=new WeakMap,F=new WeakMap,Xr=new WeakMap,Vn=new WeakSet,ro=async function(){s(this,F).opened||await s(this,F).open();let{configuration:e,interface_:t,alternate:n}=s(this,Yr);if(s(this,F).configuration?.configurationValue!==e.configurationValue&&await s(this,F).selectConfiguration(e.configurationValue),!t.claimed)try{await s(this,F).claimInterface(t.interfaceNumber)}catch(i){throw At(i,"NetworkError")?new Pi.DeviceBusyError(i):i}return t.alternate.alternateSetting!==n.alternateSetting&&await s(this,F).selectAlternateInterface(t.interfaceNumber,n.alternateSetting),Di(n.endpoints)};var J=Pi;(function(r){class e extends Error{constructor(n){super("The device is already in used by another program",{cause:n})}}r.DeviceBusyError=e})(J||(J={}));var Jr,en,he,Ct,Nt,Je,tn,rn,Qr=class{constructor(e,t={}){a(this,Jr);a(this,en);a(this,he);a(this,Ct,new G);u(this,"onDeviceAdd",s(this,Ct).event);a(this,Nt,new G);u(this,"onDeviceRemove",s(this,Nt).event);a(this,Je,new G);u(this,"onListChange",s(this,Je).event);u(this,"current",[]);a(this,tn,e=>{let t=Xe(e.device,s(this,Jr),s(this,en));if(!t)return;let n=new J(e.device,t,s(this,he));s(this,Ct).fire([n]),this.current.push(n),s(this,Je).fire(this.current)});a(this,rn,e=>{let t=this.current.findIndex(n=>n.raw===e.device);if(t!==-1){let n=this.current[t];s(this,Nt).fire([n]),this.current[t]=this.current[this.current.length-1],this.current.length-=1,s(this,Je).fire(this.current)}});l(this,Jr,kt(t.filters)),l(this,en,t.exclusionFilters),l(this,he,e),s(this,he).addEventListener("connect",s(this,tn)),s(this,he).addEventListener("disconnect",s(this,rn))}stop(){s(this,he).removeEventListener("connect",s(this,tn)),s(this,he).removeEventListener("disconnect",s(this,rn)),s(this,Ct).dispose(),s(this,Nt).dispose(),s(this,Je).dispose()}};Jr=new WeakMap,en=new WeakMap,he=new WeakMap,Ct=new WeakMap,Nt=new WeakMap,Je=new WeakMap,tn=new WeakMap,rn=new WeakMap;var ue,Mn=class Mn{constructor(e){a(this,ue);l(this,ue,e)}async requestDevice(e={}){let t=kt(e.filters);try{let n=await s(this,ue).requestDevice({filters:t,exclusionFilters:e.exclusionFilters}),i=Xe(n,t,e.exclusionFilters);return i?new J(n,i,s(this,ue)):void 0}catch(n){if(At(n,"NotFoundError"))return;throw n}}async getDevices(e={}){let t=kt(e.filters),n=await s(this,ue).getDevices(),i=[];for(let o of n){let c=Xe(o,t,e.exclusionFilters);c&&i.push(new J(o,c,s(this,ue)))}return i}trackDevices(e={}){return new Qr(s(this,ue),e)}};ue=new WeakMap,u(Mn,"BROWSER",typeof globalThis.navigator<"u"&&globalThis.navigator.usb?new Mn(globalThis.navigator.usb):void 0);var Ui=Mn;function no(){return new Promise((r,e)=>{let t=indexedDB.open("Tango",1);t.onerror=()=>{e(t.error)},t.onupgradeneeded=()=>{t.result.createObjectStore("Authentication",{autoIncrement:!0})},t.onsuccess=()=>{let n=t.result;r(n)}})}async function Lo(r){let e=await no();return new Promise((t,n)=>{let i=e.transaction("Authentication","readwrite"),c=i.objectStore("Authentication").add(r);c.onerror=()=>{n(c.error)},c.onsuccess=()=>{t()},i.onerror=()=>{n(i.error)},i.oncomplete=()=>{e.close()}})}async function Po(){let r=await no();return new Promise((e,t)=>{let n=r.transaction("Authentication","readonly"),o=n.objectStore("Authentication").getAll();o.onerror=()=>{t(o.error)},o.onsuccess=()=>{e(o.result)},n.onerror=()=>{t(n.error)},n.oncomplete=()=>{r.close()}})}var Rt,Tt=class{constructor(e="Tango"){a(this,Rt);l(this,Rt,e)}async generateKey(){let{privateKey:e}=await crypto.subtle.generateKey({name:"RSASSA-PKCS1-v1_5",modulusLength:2048,publicExponent:new Uint8Array([1,0,1]),hash:"SHA-1"},!0,["sign","verify"]),t=new Uint8Array(await crypto.subtle.exportKey("pkcs8",e));return await Lo(t),{buffer:t,name:`${s(this,Rt)}@${globalThis.location.hostname}`}}async*iterateKeys(){for(let e of await Po())yield{buffer:e,name:`${s(this,Rt)}@${globalThis.location.hostname}`}}};Rt=new WeakMap;var Uo={..._i,AdbDaemonTransport:Dr},io=Le.prototype;Object.getOwnPropertyDescriptor(io,"noneProtocol")||Object.defineProperty(io,"noneProtocol",{configurable:!0,get(){return this._tangoNoneProtocol||(this._tangoNoneProtocol={spawnWaitText:async r=>(await this.spawnAndWait(r)).stdout}),this._tangoNoneProtocol}});globalThis.TangoADB={Adb:Bi,AdbDaemonWebUsb:Uo,AdbCredentialWeb:{AdbCredentialStore:Tt,AdbWebCredentialStore:Tt}};})();
+
+
+</script>
+<script>
+/* ============================================================
+ * 1. 内嵌数据：应用目录（原站 /data/app-catalog.json，schema 2，更新 2026-12-19）
+ * ============================================================ */
+const APPS_BASE = "https://gj.qianxian.tech/apps/";
+/* 首屏组件（私有 helper）：包名 com.qianxian.mycar.res，v1.0，平台测试证书签名。
+ * 内嵌 base64，可在本页直接导出 APK；原站由 /api/resource/component 下发。 */
+const HELPER = {
+  package: "com.qianxian.mycar.res",
+  version: "1.0",
+  applyReceiver: "com.jtgj.fs.ApplyReceiver",
+  labelReceiver: "com.jtgj.fs.LabelReceiver",
+  applyAction: "com.qianxian.mycar.res.APPLY",
+  labelAction: "com.qianxian.mycar.res.LABEL",
+  helperPath: "/data/local/tmp/firstscreen-helper.apk",
+  payloadPath: "/data/local/tmp/jtgj_payload.json",
+  resultPath: "/data/local/tmp/jtgj_result.txt",
+  labelPath: "/data/local/tmp/jtgj_labels.txt",
+  sysui: "com.autolink.systemui.plugin",
+  prefsName: "system_ui_plugin",
+  prefsKey: "key_app_list",
+  b64: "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AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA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"
+};
+const CATALOG = {
+  install: {
+    cleanCmd: "rm -f /storage/emulated/0/Download/*.apk",
+    installCmd: "pm install -g -r -d -i com.android.shell {path}",
+    launchCmd: "monkey -p {package} -c android.intent.category.LAUNCHER 1",
+    remoteDirs: ["/data/local/tmp","/data/data/com.android.shell","/sdcard/Download","/storage/emulated/0/Download"],
+    minSizeBytes: 32768,
+    installCreateCmd: "pm install-create -r -g -i com.android.shell",
+    installWriteCmd: "pm install-write -S {size} {sid} base -",
+    installCommitCmd: "pm install-commit {sid}"
+  },
+  direct: {
+    serviceName: "al_car_cluster_manager",
+    descriptor: "com.autolink.theme.ICarProThemeService",
+    probeTx: 5, applyTx: 10,
+    dirs: ["/sdcard/Pictures/Local_Images/Wallpaper","/storage/emulated/0/Pictures/Local_Images/Wallpaper"],
+    slots: ["wallpaper_1","wallpaper_2","wallpaper_3","wallpaper_4","wallpaper_5"],
+    defaultName: "wallpaper_6",
+    width: 1920, height: 1080
+  },
+  classic: {
+    package: "com.qianxian.wallpaper",
+    remotePath: "/data/local/tmp/jtgj-wallpaper.apk",
+    enableCmd: "cmd overlay enable {package}",
+    disableCmd: "cmd overlay disable {package}"
+  },
+  apps: [
+    {id:"xiahengtiao",name:"小横条",group:"recommended",package:"com.omarea.gesture",category:"gesture",version:"2.0.3",sign:"release",file:"Gesture_v2.0.3_20261219.apk",size:180036,url:"https://gj.qianxian.tech/apps/Gesture_v2.0.3_20261219.apk",placeholder:false,savePath:"/storage/emulated/0/Download/Gesture.apk",desc:"全局手势，侧边手势，快捷返回",icon:"https://gj.qianxian.tech/apps/icons/xiahengtiao.png"},
+    {id:"yygj",name:"应用管家",group:"required",package:"com.yunpan.appmanage",category:"tool",version:"1.9.2",sign:"aosp",file:"yygj_1.9.2_AOSP_Platform.apk",size:18507537,url:"https://gj.qianxian.tech/apps/yygj_1.9.2_AOSP_Platform.apk",placeholder:false,savePath:"/storage/emulated/0/Download/yygj.apk",desc:"非常非常牛的设备管理工具",icon:"https://gj.qianxian.tech/apps/icons/yygj.png",variants:[
+      {id:"aosp",label:"AOSP平台版",sign:"aosp",file:"yygj_1.9.2_AOSP_Platform.apk",size:18507537,url:"https://gj.qianxian.tech/apps/yygj_1.9.2_AOSP_Platform.apk"},
+      {id:"signed",label:"正式签名版",sign:"signed",file:"yygj_1.9.2_Signed.apk",size:18507428,url:"https://gj.qianxian.tech/apps/yygj_1.9.2_Signed.apk"}]},
+    {id:"sfgj",name:"沙发管家",group:"recommended",package:"com.shafa.markethd",category:"market",version:"4.9.89",sign:"vendor",file:"sfgj_4.9.89.apk",size:12794493,url:"https://gj.qianxian.tech/apps/sfgj_4.9.89.apk",placeholder:false,savePath:"/storage/emulated/0/Download/sfgj.apk",desc:"车机应用市场，内置上百款应用",icon:"https://gj.qianxian.tech/apps/icons/sfgj.png",variants:[
+      {id:"4.9.89",label:"4.9.89 版",sign:"vendor",file:"sfgj_4.9.89.apk",size:12794493,url:"https://gj.qianxian.tech/apps/sfgj_4.9.89.apk"},
+      {id:"4.9.54",label:"4.9.54 版",sign:"vendor",file:"sfgj_4.9.54.apk",size:11561065,url:"https://gj.qianxian.tech/apps/sfgj_4.9.54.apk"}]},
+    {id:"bdui",name:"布丁UI",group:"ondemand",package:"com.sfcar.launcher",category:"launcher",version:"2.2.7",sign:"vendor",file:"bdUI_2.2.7.apk",size:56258750,url:"https://gj.qianxian.tech/apps/bdUI_2.2.7.apk",placeholder:false,savePath:"/storage/emulated/0/Download/bdui.apk",desc:"更炫酷的第三方桌面",icon:"https://gj.qianxian.tech/apps/icons/bdui.png"},
+    {id:"yikong",name:"易控车机版",group:"ondemand",package:"top.eiyooooo.easycontrol.app",category:"tool",version:"1.6.10",sign:"vendor",file:"yikong_v1.6.10.apk",size:2794486,url:"https://gj.qianxian.tech/apps/yikong_v1.6.10.apk",placeholder:false,savePath:"/storage/emulated/0/Download/yikong.apk",desc:"手机投屏到车机的工具",icon:"https://gj.qianxian.tech/apps/icons/yikong.png",variants:[
+      {id:"standard",label:"标准版",sign:"vendor",package:"top.eiyooooo.easycontrol.app",file:"yikong_v1.6.10.apk",size:2794486,url:"https://gj.qianxian.tech/apps/yikong_v1.6.10.apk"},
+      {id:"pip",label:"画中画版",sign:"vendor",package:"top.eiyooooo.easycontrolpip.app",file:"yikong_1.6.10_PIP.apk",size:2610749,url:"https://gj.qianxian.tech/apps/yikong_1.6.10_PIP.apk"}]},
+    {id:"adbmanager",name:"ADB管理器",group:"recommended",package:"com.qianxian.adbmanager",category:"tool",version:"2.8.0",sign:"platform",file:"ADBManager_v2.8.0_20261219_AOSP-Platform.apk",size:361780,url:"https://gj.qianxian.tech/apps/ADBManager_v2.8.0_20261219_AOSP-Platform.apk",placeholder:false,savePath:"/storage/emulated/0/Download/adbmanager.apk",desc:"车机 USB调试 管理工具",icon:"https://gj.qianxian.tech/apps/icons/adbmanager.png"},
+    {id:"aowei",name:"奥维地图",group:"ondemand",package:"com.ovital.ovitalMap",category:"map",version:"10.3.7",sign:"vipunlock",file:"aowei_v10.3.7_vipunlock.apk",size:87664803,url:"https://gj.qianxian.tech/apps/aowei_v10.3.7_vipunlock.apk",placeholder:false,savePath:"/storage/emulated/0/Download/aowei.apk",desc:"越野玩家都知道，非专业车友勿装",icon:"https://gj.qianxian.tech/apps/icons/aowei.png",variants:[
+      {id:"10.3.7",label:"10.3.7 解锁版",sign:"vipunlock",file:"aowei_v10.3.7_vipunlock.apk",size:87664803,url:"https://gj.qianxian.tech/apps/aowei_v10.3.7_vipunlock.apk"},
+      {id:"10.2.3",label:"10.2.3 解锁版",sign:"vipunlock",file:"aowei_v10.2.3_vipunlock.apk",size:163321765,url:"https://gj.qianxian.tech/apps/aowei_v10.2.3_vipunlock.apk"}]},
+    {id:"hld",name:"红绿灯领航",group:"recommended",package:"com.mojoxing.light",category:"tool",version:"2.7.0",sign:"vendor",file:"hld_v2.7.0.apk",size:6421625,url:"https://gj.qianxian.tech/apps/hld_v2.7.0.apk",placeholder:false,savePath:"/storage/emulated/0/Download/hld.apk",desc:"轻量化辅助出行工具，车道级红绿灯和起步提醒",icon:"https://gj.qianxian.tech/apps/icons/hld.png"},
+    {id:"mtmanager",name:"MT管理器",group:"ondemand",package:"bin.mt.plus",category:"tool",version:"2.26.10",sign:"vendor",file:"mtmanager_v2.26.10_vendor.apk",size:37484280,url:"https://gj.qianxian.tech/apps/mtmanager_v2.26.10_vendor.apk",placeholder:false,savePath:"/storage/emulated/0/Download/mtmanager.apk",desc:"强大的安卓文件与APK编辑器",icon:"https://gj.qianxian.tech/apps/icons/mtmanager.png"},
+    {id:"maika",name:"麦咖喊话器",group:"ondemand",package:"com.qianxian.mycarphone",category:"tool",version:"1.1",sign:"vendor",file:"maika_v1.1_20261219_vendor.apk",size:9898308,url:"https://gj.qianxian.tech/apps/maika_v1.1_20261219_vendor.apk",placeholder:false,savePath:"/storage/emulated/0/Download/maika.apk",desc:"作者开发的车载喊话器（可自定义音效）",icon:"https://gj.qianxian.tech/apps/icons/maika.png"},
+    {id:"via",name:"Via",group:"ondemand",package:"mark.via",category:"tool",version:"7.3.3",sign:"vendor",file:"via_v7.3.3_vendor.apk",size:2628334,url:"https://gj.qianxian.tech/apps/via_v7.3.3_vendor.apk",placeholder:false,savePath:"/storage/emulated/0/Download/via.apk",desc:"非常纯净且轻量的浏览器",icon:"https://gj.qianxian.tech/apps/icons/via.png"},
+    {id:"quanxiangou",name:"权限狗",group:"ondemand",package:"com.web1n.permissiondog",category:"tool",version:"0.1.0.45",sign:"vendor",file:"permissiondog_0.1.0.45.apk",size:1438313,url:"https://gj.qianxian.tech/apps/permissiondog_0.1.0.45.apk",placeholder:false,savePath:"/storage/emulated/0/Download/quanxiangou.apk",desc:"AppOps权限管理，精细化控制应用权限",icon:"https://gj.qianxian.tech/apps/icons/quanxiangou.png"},
+    {id:"sbcamera",name:"电车记录仪",group:"ondemand",package:"com.kooo.evcam",category:"tool",version:"1.6.6",sign:"aosp",file:"sbcamera_v1.6.6.apk",size:25741258,url:"https://gj.qianxian.tech/apps/sbcamera_v1.6.6.apk",placeholder:false,savePath:"/storage/emulated/0/Download/sbcamera.apk",desc:"行车记录仪 / 摄像头工具",icon:"https://gj.qianxian.tech/apps/icons/sbcamera.png"},
+    {id:"shizuku",name:"Shizuku",group:"ondemand",package:"moe.shizuku.privileged.api",category:"tool",version:"13.6.0",sign:"vendor",file:"shizuku_v13.6.0.apk",size:2571773,url:"https://gj.qianxian.tech/apps/shizuku_v13.6.0.apk",placeholder:false,savePath:"/storage/emulated/0/Download/shizuku.apk",desc:"API代理，让普通应用以ADB权限调用系统接口",icon:"https://gj.qianxian.tech/apps/icons/shizuku.png"},
+    {id:"heiyu",name:"黑阈 Brevent",group:"ondemand",package:"me.piebridge.brevent",category:"tool",version:"4.2.31.1",sign:"vendor",file:"heiyu_v4.2.31.1_vendor.apk",size:1785992,url:"https://gj.qianxian.tech/apps/heiyu_v4.2.31.1_vendor.apk",placeholder:false,savePath:"/storage/emulated/0/Download/brevent.apk",desc:"黑阈（Brevent）后台管控，冻结自启",icon:"https://gj.qianxian.tech/apps/icons/heiyu.png"},
+    {id:"carmore",name:"CarMore",group:"ondemand",package:"com.unifiedconnect.app",category:"tool",version:"0.2.10",sign:"release",file:"CarMore-0.2.10-release.apk",size:17051928,url:"https://gj.qianxian.tech/apps/CarMore-0.2.10-release.apk",placeholder:false,savePath:"/storage/emulated/0/Download/carmore.apk",desc:"包含CarPlay/Carlife/CarLink的车机互联工具",icon:"https://gj.qianxian.tech/apps/icons/carmore.png"},
+    {id:"dashcam",name:"行车记录仪助手",group:"recommended",package:"com.dashcam.assistant",category:"dashcam",version:"1.0.4",sign:"release",file:"DashcamAssistant_1.0.4_release.apk",size:17400756,url:"https://gj.qianxian.tech/apps/DashcamAssistant_1.0.4_release.apk",placeholder:false,savePath:"/storage/emulated/0/Download/DashcamAssistant.apk",desc:"行车记录仪助手（Dashcam Assistant）",icon:"https://gj.qianxian.tech/apps/icons/dashcam.png"},
+    {id:"mysidebar",name:"轻边栏",group:"required",package:"com.qianxian.MySidebar",category:"launcher",version:"1.2.1",sign:"v2v3",file:"MySidebar_v1.2.1_v2v3.apk",size:1149187,url:"https://gj.qianxian.tech/apps/MySidebar_v1.2.1_v2v3.apk",placeholder:false,savePath:"/storage/emulated/0/Download/MySidebar.apk",desc:"作者开发的轻量侧边栏（常驻屏幕边缘，快速切换应用）",icon:"https://gj.qianxian.tech/apps/icons/mysidebar.png"},
+    {id:"floatingkeyboard",name:"悬浮键盘",group:"recommended",package:"com.keyboardlite",category:"tool",version:"1.0.0",sign:"release",file:"FloatingKeyboard_v1.0.0_release.apk",size:16788,url:"https://gj.qianxian.tech/apps/FloatingKeyboard_v1.0.0_release.apk",placeholder:false,savePath:"/storage/emulated/0/Download/floatingkeyboard.apk",desc:"车机悬浮方向键，支持上下左右和确认操作",icon:"https://gj.qianxian.tech/apps/icons/floatingkeyboard.png"}
+  ]
+};
+
+/* ============================================================
+ * 2. 通用工具
+ * ============================================================ */
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const quote = s => "'" + String(s).replace(/'/g, "'\\''") + "'";
+function fmtSize(b){ if(!b) return ""; if(b>=1024*1024) return (b/1024/1024).toFixed(1)+" MB"; if(b>=1024) return Math.round(b/1024)+" KB"; return b+" B"; }
+function toast(msg, err=false){ const t=document.createElement("div"); t.className="toast"+(err?" err":""); t.textContent=msg; $("#toast-wrap").appendChild(t); setTimeout(()=>t.remove(),2600); }
+async function copyText(t){ try{ await navigator.clipboard.writeText(t); toast("已复制"); }catch{ const ta=document.createElement("textarea"); ta.value=t; document.body.appendChild(ta); ta.select(); document.execCommand("copy"); ta.remove(); toast("已复制"); } }
+function apkIcon(app){ return app.icon ? `<div class="app-avatar"><img src="${app.icon}" alt="" loading="lazy" onerror="this.remove()"></div>` : `<div class="app-avatar">${esc(app.name.slice(0,2))}</div>`; }
+
+/* 已装应用（本地记录，由 `pm list packages -3` 输出粘贴比对） */
+const installed = new Set();
+
+/* ============================================================
+ * WebUSB ADB 直连桥（ya-webadb / TangoADB）
+ * ============================================================ */
+const ADB = {
+  client: null, device: null, connecting: false,
+  info: {brand:"", model:"", android:""},
+  logLines: [],
+  supported: () => 'usb' in navigator,
+  log(msg){
+    const t = new Date().toLocaleTimeString();
+    this.logLines.push(`[${t}] ${msg}`);
+    if(this.logLines.length > 300) this.logLines.shift();
+    const box = document.getElementById("adb-log");
+    if(box){ box.textContent = this.logLines.join("\n"); box.scrollTop = box.scrollHeight; }
+  },
+  clearLog(){ this.logLines = []; const box = document.getElementById("adb-log"); if(box) box.textContent = ""; },
+  async connect(){
+    if(this.client){ toast("设备已连接"); return; }
+    if(this.connecting) return;
+    if(!this.supported()){ toast("当前浏览器不支持 WebUSB，请用 Chrome/Edge","err"); return; }
+    this.connecting = true; this.log("开始扫描 WebUSB 设备…");
+    try{
+      const manager = TangoADB.AdbDaemonWebUsb.AdbDaemonWebUsbDeviceManager.BROWSER;
+      let target = (await manager.getDevices())[0];
+      if(!target){ this.log("无已授权设备，唤起 USB 选择弹窗"); target = await manager.requestDevice(); }
+      if(!target){ this.log("用户取消选择"); this.connecting = false; return; }
+      this.log("初始化 ADB 传输通道…");
+      const cred = new TangoADB.AdbCredentialWeb.AdbCredentialStore("车机工具v2");
+      const transport = await TangoADB.AdbDaemonWebUsb.AdbDaemonTransport.authenticate({
+        serial: target.serial,
+        connection: await target.connect(),
+        credentialStore: cred,
+        authenticators: TangoADB.Adb.ADB_DEFAULT_AUTHENTICATORS
+      });
+      this.client = new TangoADB.Adb.Adb(transport);
+      this.device = target;
+      const brand  = (await this.shell(["getprop","ro.product.brand"])).trim();
+      const model  = (await this.shell(["getprop","ro.product.model"])).trim();
+      const ver    = (await this.shell(["getprop","ro.build.version.release"])).trim();
+      this.info = {brand, model, android: ver};
+      this.log(`连接成功：${brand} ${model} Android ${ver}`);
+      refreshConnBadge();
+      if(typeof refreshDevicePkgs === "function") refreshDevicePkgs();
+    }catch(e){ this.log("连接失败：" + e.message); console.error(e); toast("连接失败：" + e.message, "err"); }
+    this.connecting = false;
+  },
+  disconnect(){
+    try{ this.client && this.client.close(); }catch(_){}
+    this.client = null; this.device = null; this.info = {brand:"",model:"",android:""};
+    this.log("已断开"); refreshConnBadge();
+  },
+  async shell(args){
+    if(!this.client) throw new Error("未连接设备");
+    const argv = Array.isArray(args) ? args : String(args).split(/\s+/);
+    return await this.client.subprocess.noneProtocol.spawnWaitText(argv);
+  },
+  async shellSh(script){
+    if(!this.client) throw new Error("未连接设备");
+    const out = await this.client.subprocess.noneProtocol.spawnWaitText(["sh","-c",script]);
+    return out;
+  },
+  async shellLog(args){
+    const argv = Array.isArray(args) ? args : String(args).split(/\s+/);
+    this.log("$ " + argv.join(" "));
+    const out = await this.shell(argv);
+    if(out && out.trim()) this.log(out.trim());
+    return out;
+  },
+  async pushBlob(remotePath, blob){
+    if(!this.client) throw new Error("未连接设备");
+    this.log("推送文件 → " + remotePath);
+    const buf = await blob.arrayBuffer();
+    const uint = new Uint8Array(buf);
+    const stream = new ReadableStream({start(c){ c.enqueue(uint); c.close(); }});
+    const sync = await this.client.sync();
+    await sync.write({filename: remotePath, file: stream, permission: 0o644});
+    this.log("推送完成（" + fmtSize(blob.size) + "）");
+  },
+  async installBlob(remotePath, blob){
+    await this.pushBlob(remotePath, blob);
+    const ret = await this.shellLog(["pm","install","-g","-r","-d",remotePath]);
+    if(!ret.includes("Success")) throw new Error("安装返回：" + ret.trim());
+    return ret;
+  }
+};
+
+function refreshConnBadge(){
+  const b = $("#conn-badge"); if(!b) return;
+  if(ADB.client){ b.textContent = `已连接 ${ADB.info.brand} ${ADB.info.model}`; b.classList.add("conn-on"); }
+  else{ b.textContent = "未连接设备"; b.classList.remove("conn-on"); }
+}
+
+/* ---- 设备页：应用列表 / 本地安装 / 网址安装 / Shell ---- */
+async function refreshDevicePkgs(){
+  if(!ADB.client) return;
+  let text = "";
+  try{ text = await ADB.shell(["pm","list","packages","-3"]); }catch(e){ ADB.log("读取应用列表失败：" + e.message); return; }
+  const pkgs = text.split("\n").map(l => l.replace("package:","").trim()).filter(Boolean);
+  pkgs.forEach(p => installed.add(p));
+  const tb = document.getElementById("dev-pkg-body"); if(!tb) return;
+  if(!pkgs.length){ tb.innerHTML = `<tr><td colspan="3" class="small muted">无第三方应用</td></tr>`; return; }
+  tb.innerHTML = pkgs.map(p => {
+    const meta = CATALOG.apps.find(a => a.package === p);
+    const name = meta ? meta.name : p;
+    return `<tr><td>${esc(name)}</td><td class="mono">${esc(p)}</td><td>
+      <button class="btn btn-sm" data-dact="launch" data-pkg="${esc(p)}">启动</button>
+      <button class="btn btn-sm" data-dact="stop" data-pkg="${esc(p)}">停止</button>
+      <button class="btn btn-danger btn-sm" data-dact="uninstall" data-pkg="${esc(p)}">卸载</button></td></tr>`;
+  }).join("");
+  tb.querySelectorAll("button").forEach(b => b.onclick = async () => {
+    const p = b.dataset.pkg, act = b.dataset.dact;
+    try{
+      if(act === "launch") await ADB.shellLog(["monkey","-p",p,"-c","android.intent.category.LAUNCHER","1"]);
+      else if(act === "stop") await ADB.shellLog(["am","force-stop",p]);
+      else{ await ADB.shellLog(["pm","uninstall",p]); installed.delete(p); refreshDevicePkgs(); }
+    }catch(e){ ADB.log("失败：" + e.message); }
+  });
+}
+
+async function devRunShell(){
+  const v = document.getElementById("dev-shell").value.trim();
+  if(!v) return;
+  try{ await ADB.shellLog(v); }catch(e){ ADB.log("失败：" + e.message); }
+}
+
+async function devInstallLocal(file){
+  const remote = "/storage/emulated/0/Download/upload_" + Date.now() + ".apk";
+  await ADB.installBlob(remote, file);
+  await ADB.shell(["rm","-f",remote]);
+  refreshDevicePkgs();
+}
+
+async function devInstallUrl(){
+  const url = document.getElementById("dev-url").value.trim();
+  const pkg = document.getElementById("dev-pkg").value.trim();
+  if(!url){ toast("请填 APK 下载直链","err"); return; }
+  const remote = "/storage/emulated/0/Download/custom_" + Date.now() + ".apk";
+  await ADB.shellLog(["setprop","persist.sv.enable_adb_install","1"]);
+  await ADB.shellLog(["curl","-L","--connect-timeout","30","--max-time","120","--retry","3","--insecure","-o",remote,url]);
+  const ret = await ADB.shellLog(["pm","install","-g","-r","-d",remote]);
+  await ADB.shellLog(["setprop","persist.sv.enable_adb_install","0"]);
+  await ADB.shell(["rm","-f",remote]);
+  if(ret.includes("Success")){ if(pkg) await ADB.shellLog(["monkey","-p",pkg,"-c","android.intent.category.LAUNCHER","1"]); refreshDevicePkgs(); }
+}
+
+/* ---- helper 直连安装 / 桌面配置直连写入 ---- */
+async function directInstallHelper(){
+  if(!ADB.client){ toast("请先在「设备连接」页连接车机","err"); return; }
+  const b = atob(HELPER.b64);
+  const arr = new Uint8Array(b.length);
+  for(let i = 0; i < b.length; i++) arr[i] = b.charCodeAt(i);
+  const blob = new Blob([arr], {type:"application/vnd.android.package-archive"});
+  await ADB.installBlob(HELPER.helperPath, blob);
+  const chk = await ADB.shell(["pm","list","packages",HELPER.package]);
+  ADB.log(chk.trim() || "未查到包名");
+}
+
+async function directApplyDesktop(clear){
+  if(!ADB.client){ toast("请先在「设备连接」页连接车机","err"); return; }
+  let payload;
+  if(clear){ payload = JSON.stringify({clear:true}); }
+  else{
+    const pkgs = [...document.querySelectorAll("#fs-pkgs input:checked")].map(i => i.dataset.fs).filter(Boolean);
+    if(!pkgs.length){ toast("请先勾选应用","err"); return; }
+    payload = JSON.stringify({apps:pkgs});
+  }
+  const q = payload.replace(/'/g, "'\\''");
+  await ADB.shellSh(`printf '%s' '${q}' > ${HELPER.payloadPath}`);
+  await ADB.shellSh(`printf STALE > ${HELPER.resultPath}`);
+  await ADB.shell(["chmod","666",HELPER.resultPath]);
+  await ADB.shell(["am","broadcast","-a",HELPER.applyAction,"-n",`${HELPER.package}/${HELPER.applyReceiver}`]);
+  let result = "";
+  for(let i = 0; i < 16; i++){
+    await new Promise(r => setTimeout(r, 500));
+    result = (await ADB.shell(["cat",HELPER.resultPath])).trim();
+    if(/^(DONE:|ERR=)/.test(result)) break;
+  }
+  ADB.log("结果：" + result);
+  if(result.startsWith("DONE:")){
+    await ADB.shell(["am","force-stop",HELPER.sysui]);
+    await ADB.shell(["am","start","-n",`${HELPER.sysui}/.dock.appstore.AppCenterActivity`]);
+    ADB.log("桌面已重启");
+  }else{
+    ADB.log("写入未成功，未重启桌面");
+  }
+}
+
+/* ---- 商店直连安装 ---- */
+async function directInstall(app, v){
+  if(!ADB.client){ toast("请先在「设备连接」页连接车机","err"); return; }
+  const url = v?.url || app.url;
+  const savePath = app.savePath;
+  ADB.log(`开始安装【${app.name}】`);
+  await ADB.shellLog(["setprop","persist.sv.enable_adb_install","1"]);
+  await ADB.shellLog(["rm","-f",savePath]);
+  await ADB.shellLog(["curl","-L","--connect-timeout","30","--max-time","120","--retry","3","--insecure","-o",savePath,url]);
+  const check = await ADB.shell(["ls","-l",savePath]);
+  if(!check.includes(".apk") || check.includes("No such file")){ ADB.log("下载失败，文件不存在"); return; }
+  const ret = await ADB.shellLog(["pm","install","-g","-r","-d",savePath]);
+  await ADB.shellLog(["setprop","persist.sv.enable_adb_install","0"]);
+  if(ret.includes("Success")){
+    ADB.log(`✅ ${app.name} 安装成功`);
+    installed.add(v?.package || app.package);
+    render();
+  }else{
+    ADB.log(`❌ ${app.name} 安装失败：` + ret.trim());
+  }
+}
+
+/* ---- 增强壁纸直连推送并应用 ---- */
+async function directApplyWall(){
+  if(!ADB.client){ toast("请先在「设备连接」页连接车机","err"); return; }
+  const D = CATALOG.direct, dir = D.dirs[0];
+  const picked = wpSlots.map((f,i) => f ? i : -1).filter(i => i >= 0);
+  if(!picked.length){ toast("请先选择壁纸图片","err"); return; }
+  for(const i of picked){
+    const blob = await resizeWall(wpSlots[i]);
+    await ADB.pushBlob(`${dir}/${D.slots[i]}.png`, blob);
+    await ADB.shell(["am","broadcast","-a","android.intent.action.MEDIA_SCANNER_SCAN_FILE","-d",`file://${dir}/${D.slots[i]}.png`]);
+  }
+  await ADB.shellLog(["service","call",D.serviceName,D.applyTx,"s16",D.descriptor,"s16",D.slots[wpCurrent],"i32","0"]);
+  ADB.log("壁纸已应用：" + D.slots[wpCurrent]);
+}
+
+
+/* ============================================================
+ * 3. 路由
+ * ============================================================ */
+const ROUTES = {
+  home:{title:"工作台",crumb:"首页 / 工作台"},
+  store:{title:"应用商店",crumb:"首页 / 应用商店"},
+  wallpapernew:{title:"增强壁纸",crumb:"首页 / 壁纸 / 新方式"},
+  wallpaper:{title:"经典壁纸",crumb:"首页 / 壁纸 / 经典方式"},
+  device:{title:"设备连接",crumb:"首页 / 设备连接"},
+  system:{title:"系统命令",crumb:"首页 / 系统命令"},
+  links:{title:"链接清单",crumb:"首页 / 链接清单"}
+};
+function route(){ const r=(location.hash.replace("#/","")||"home"); return ROUTES[r]?r:"home"; }
+function render(){
+  const r=route();
+  $("#page-title").textContent=ROUTES[r].title;
+  $("#crumb").textContent=ROUTES[r].crumb;
+  document.querySelectorAll(".nav-item").forEach(n=>n.classList.toggle("active",n.dataset.route===r));
+  const c=$("#content"); c.innerHTML="";
+  ({home:renderHome,store:renderStore,device:renderDevice,wallpapernew:renderWallNew,wallpaper:renderWallClassic,system:renderSystem,links:renderLinks}[r])(c);
+}
+window.addEventListener("hashchange",render);
+document.querySelectorAll(".nav-item").forEach(n=>n.addEventListener("click",()=>{ location.hash="#/"+n.dataset.route; }));
+
+/* ============================================================
+ * 4. 视图：工作台
+ * ============================================================ */
+function renderHome(c){
+  c.innerHTML=`
+  <div class="card">
+    <h3 class="card-title">车机管理工具 · 离线复刻说明</h3>
+    <p class="card-desc">原站是一套 SPA：目录与 APK 走静态 CDN，设备操作走浏览器 WebUSB ADB 直连车机；本离线版把目录、命令拼装、壁纸处理逻辑全部内联到本页，不依赖原站后端。</p>
+    <div class="env-note">本页已接入 WebUSB ADB：在「设备连接」页用 Chrome/Edge 授权车机后，商店安装、桌面写入、壁纸推送均可直连下发；未连接设备时，各页面仍生成手动命令供 ADB Shell 粘贴执行。</div>
+  </div>
+  <div class="grid-3">
+    <div class="card"><h3 class="card-title">应用商店</h3><p class="card-desc">内嵌 ${CATALOG.apps.length} 个应用，按必装 / 精品 / 其他分组；生成推送、安装、校验、启动、停止、卸载命令，支持按已装包名比对。</p><button class="btn btn-primary" onclick="location.hash='#/store'">进入应用商店</button></div>
+    <div class="card"><h3 class="card-title">增强壁纸（可离线复刻）</h3><p class="card-desc">选图 → 本地裁剪缩放 1920×1080 → 生成推送路径与主题服务调用命令；对应原站「新方式」，纯前端可复现，写入与 service call 走 ADB。</p><button class="btn btn-primary" onclick="location.hash='#/wallpapernew'">进入增强壁纸</button></div>
+    <div class="card"><h3 class="card-title">经典壁纸（服务端合成）</h3><p class="card-desc">原站经典方式是把图片合成进 overlay 壁纸 APK 再安装启用；打包与签名在服务端完成，纯网页无法离线复刻。详见该页可行性分析。</p><button class="btn" onclick="location.hash='#/wallpaper'">查看可行性分析</button></div>
+  </div>`;
+}
+
+/* ============================================================
+ * 5. 视图：应用商店
+ * ============================================================ */
+const GROUPS=[
+  {key:"required",title:"必装应用",mark:"★",desc:"建议先安装，确保系统正常运行",tone:"required"},
+  {key:"recommended",title:"精品应用",mark:"◆",desc:"推荐安装，可按需跳过",tone:"premium"},
+  {key:"ondemand",title:"其他应用",mark:"·",desc:"有需要时再安装",tone:"other"}
+];
+function renderStore(c){
+  c.innerHTML=`
+  <div class="card">
+    <h3 class="card-title">车机应用商店</h3>
+    <div class="row">
+      <button class="btn" id="st-reload" onclick="toast('目录已内嵌，无需刷新')">刷新商店</button>
+      <button class="btn" id="st-refresh">刷新已装应用</button>
+      <span class="small muted" id="st-state">未连接车机，以下命令均手动执行</span>
+    </div>
+    <div class="row" style="margin-top:10px">
+      <label class="field" style="flex:1">粘贴「pm list packages -3」输出（用于在商店里标记已装）
+        <textarea id="st-installed-input" rows="3" placeholder="package:com.yunpan.appmanage&#10;package:com.omarea.gesture"></textarea>
+      </label>
+      <button class="btn btn-sm" id="st-apply-installed">比对已装</button>
+    </div>
+    <div id="st-installed" class="pkg-list" style="max-height:220px"></div>
+  </div>
+  <div class="card">
+    <h3 class="card-title">设定桌面应用</h3>
+    <p class="card-desc">勾选已装应用添加到车机桌面（最多 20 个）。首屏组件 helper 已内嵌本工具，可先导出安装；写配置、广播、重启桌面的命令由本面板生成。</p>
+    <div style="border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:12px;background:var(--card-2)">
+      <div class="row">
+        <div style="flex:1">
+          <div class="app-name">首屏组件 helper <span class="tag builtin">已内嵌离线包</span></div>
+          <div class="app-meta">包名 ${esc(HELPER.package)} · v${esc(HELPER.version)} · 接收 ${esc(HELPER.applyReceiver)}</div>
+          <div class="small muted" style="margin-top:4px">作用：把所选包名写入 SystemUI 共享配置（${esc(HELPER.prefsName)} / ${esc(HELPER.prefsKey)}），动态项 id=app_dynN；恢复默认即清除该键。</div>
+        </div>
+        <button class="btn btn-sm" id="fs-export-helper">导出 helper APK</button>
+        <button class="btn btn-primary btn-sm" id="fs-direct-install-helper">直连安装 helper</button>
+      </div>
+      <div class="cmd" id="fs-helper-cmd" style="margin-top:8px"></div>
+      <ol style="margin:10px 0 0 18px;padding:0;line-height:1.8;font-size:13px">
+        <li><b>首次装 helper（只做一次）：</b>点「导出 helper APK」，把导出的 firstscreen-helper.apk 用上方三条命令推到车机并安装；最后一条 <code>pm list packages com.qianxian.mycar.res</code> 能打印出包名即安装成功。</li>
+        <li><b>勾选上桌面的应用：</b>在下方列表打勾。这些应用必须已经在车机上装好；没装的先用本页商店里的安装命令推包 + <code>pm install</code>。</li>
+        <li><b>生成并执行配置命令：</b>点蓝色「生成桌面配置命令」，把第一组命令贴到 ADB Shell 执行；内置循环会自动等结果，终端打印「结果: DONE:ok」后，再执行第二组重启桌面。若结果是 <code>ERR=</code>，先排查，不要重启。</li>
+        <li><b>生效：</b>桌面自动重启后，所选应用图标就出现在原车桌面；要撤掉全部动态图标用「恢复默认（清空）」。</li>
+      </ol>
+    </div>
+    <div class="small muted" id="fs-count">已选 0 / 最多 20 个</div>
+    <div id="fs-pkgs" class="pkg-list"></div>
+    <div class="row" style="margin-top:8px">
+      <button class="btn btn-primary" id="fs-apply">生成桌面配置命令</button>
+      <button class="btn" id="fs-reset">恢复默认（清空）</button>
+      <button class="btn" id="fs-label">生成应用名读取命令</button>
+    </div>
+    <div class="row" style="margin-top:8px">
+      <button class="btn btn-primary" id="fs-direct-apply">直连写入桌面（已连接）</button>
+      <button class="btn" id="fs-direct-reset">直连恢复默认</button>
+    </div>
+    <div id="fs-out" style="margin-top:10px"></div>
+  </div>
+  <div id="st-pkgs"></div>`;
+
+  const helperInstallCmds=[
+    `# 1. 用上方「导出 helper APK」把 firstscreen-helper.apk 存到电脑，再推送到车机`,
+    `adb push <本地/firstscreen-helper.apk> ${HELPER.helperPath}`,
+    `# 2. 安装首屏组件（已安装可跳过）`,
+    `pm install -r -d ${HELPER.helperPath}`,
+    `# 3. 校验已装`,
+    `pm list packages ${HELPER.package}`
+  ];
+  $("#fs-helper-cmd").textContent=helperInstallCmds.join("\n");
+
+  $("#st-refresh").onclick=()=>{ toast("请先在车机执行 pm list packages -3 并粘贴到上方"); };
+  $("#st-apply-installed").onclick=()=>{
+    installed.clear();
+    $("#st-installed-input").value.split(/\n/).forEach(l=>{ l=l.trim(); if(l.startsWith("package:")) installed.add(l.slice(8)); });
+    renderStoreInstalled(c); renderStoreGroups(c);
+    toast(`已识别 ${installed.size} 个已装包`);
+  };
+  $("#fs-reset").onclick=()=>{ document.querySelectorAll("#fs-pkgs input").forEach(i=>i.checked=false); fsCount(); };
+  $("#fs-export-helper").onclick=()=>{
+    const bin=atob(HELPER.b64); const arr=new Uint8Array(bin.length);
+    for(let i=0;i<bin.length;i++)arr[i]=bin.charCodeAt(i);
+    const blob=new Blob([arr],{type:"application/vnd.android.package-archive"});
+    const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download="firstscreen-helper.apk"; a.click();
+    toast("helper APK 已导出");
+  };
+  const applyFlow=(payload)=>[
+    `# 前置：helper 已按上方命令安装（${HELPER.package}）`,
+    `printf '%s' ${quote(payload)} > ${HELPER.payloadPath}`,
+    `printf STALE > ${HELPER.resultPath} && chmod 666 ${HELPER.resultPath}`,
+    `am broadcast -a ${HELPER.applyAction} -n ${HELPER.package}/${HELPER.applyReceiver}`,
+    `# 第一组到此为止：下面循环自动等 helper 写结果（最多 16 次 × 0.5 秒），终端打印 “结果: DONE:ok” 后再执行第二组`,
+    `R=""; for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16; do R=$(cat ${HELPER.resultPath} 2>/dev/null); case "$R" in DONE:*|ERR=*) break;; esac; sleep 0.5; done; echo "结果: $R"`,
+    `# ===== 第二组：仅当上面 “结果:” 以 DONE: 开头时再跑；若为 ERR= 先排查，不要重启桌面 =====`,
+    `am force-stop ${HELPER.sysui}`,
+    `am start -n ${HELPER.sysui}/.dock.appstore.AppCenterActivity`
+  ];
+  $("#fs-apply").onclick=()=>{
+    const pkgs=[...document.querySelectorAll("#fs-pkgs input:checked")].map(i=>i.dataset.fs).filter(Boolean);
+    if(!pkgs.length){ toast("请先勾选应用","err"); return; }
+    const payload=JSON.stringify({apps:pkgs});
+    const cmds=applyFlow(payload);
+    $("#fs-out").innerHTML=`<div class="cmd">${cmds.map(esc).join("\n")}</div><div class="row" style="margin-top:8px"><button class="btn btn-sm" data-copy="${esc(cmds.join("\n"))}">复制命令</button><button class="btn btn-sm" data-copy="${esc(payload)}">复制 payload JSON</button></div>`;
+  };
+  $("#fs-reset").onclick=()=>{
+    const payload=JSON.stringify({clear:true});
+    const cmds=applyFlow(payload);
+    $("#fs-out").innerHTML=`<div class="note" style="margin-bottom:8px">清除所选动态应用，恢复 SystemUI 内置默认桌面槽位。</div><div class="cmd">${cmds.map(esc).join("\n")}</div><div class="row" style="margin-top:8px"><button class="btn btn-sm" data-copy="${esc(cmds.join("\n"))}">复制命令</button><button class="btn btn-sm" data-copy="${esc(payload)}">复制 payload JSON</button></div>`;
+  };
+  $("#fs-label").onclick=()=>{
+    const cmds=[
+      `# 读取已装应用名，写入 ${HELPER.labelPath}（包名###应用名，每行一条）`,
+      `am broadcast -a ${HELPER.labelAction} -n ${HELPER.package}/${HELPER.labelReceiver}`,
+      `cat ${HELPER.labelPath}`
+    ];
+    $("#fs-out").innerHTML=`<div class="cmd">${cmds.map(esc).join("\n")}</div><div class="row" style="margin-top:8px"><button class="btn btn-sm" data-copy="${esc(cmds.join("\n"))}">复制命令</button></div>`;
+  };
+  $("#fs-direct-install-helper").onclick=directInstallHelper;
+  $("#fs-direct-apply").onclick=()=>directApplyDesktop(false);
+  $("#fs-direct-reset").onclick=()=>directApplyDesktop(true);
+  c.querySelectorAll("[data-copy]").forEach(b=>b.onclick=()=>copyText(b.dataset.copy));
+  renderStoreGroups(c); renderStoreInstalled(c); renderFsList(c);
+}
+
+function renderStoreGroups(c){
+  const wrap=c.querySelector("#st-pkgs"); wrap.innerHTML="";
+  GROUPS.forEach(g=>{
+    const apps=CATALOG.apps.filter(a=> (a.group||"ondemand")===g.key);
+    if(!apps.length) return;
+    wrap.innerHTML+=`<div class="store-group store-group-${g.tone}">
+      <div class="store-group-head"><span class="store-group-mark">${g.mark}</span><span class="store-group-title">${g.title}</span><span class="store-group-count">${apps.length} 个</span><span class="store-group-desc">${g.desc}</span></div>
+      <div class="grid-3">${apps.map(appCard).join("")}</div>
+    </div>`;
+  });
+  bindStoreActions(wrap);
+}
+
+function appCard(a){
+  const isInstalled=installed.has(a.package);
+  const variants=a.variants||[];
+  let actions;
+  if(isInstalled){
+    actions=`<div class="row app-actions">
+      <button class="btn btn-primary btn-sm" data-act="launch" data-pkg="${esc(a.package)}">启动</button>
+      <button class="btn btn-sm" data-act="stop" data-pkg="${esc(a.package)}">停止</button>
+      <button class="btn btn-danger btn-sm" data-act="uninstall" data-pkg="${esc(a.package)}">卸载</button>
+      <span class="tag builtin">✓ 已安装</span></div>`;
+  }else{
+    actions=`<div class="row app-actions">
+      ${variants.length
+        ? variants.map((v,i)=>`<button class="btn ${i===0?"btn-primary":""} btn-sm" data-act="install" data-id="${a.id}" data-v="${i}">安装 · ${esc(v.label||a.name)}</button>`).join("")
+        : `<button class="btn btn-primary btn-sm" data-act="install" data-id="${a.id}">安装</button>`}
+    </div>`;
+  }
+  return `<div class="app-card" data-id="${a.id}">
+    <div class="app-head">${apkIcon(a)}<div><div class="app-name">${esc(a.name)}${a.placeholder?' <span class="tag">暂不可用</span>':""}</div><div class="app-meta">${a.version?"v"+a.version:""}${a.size?" · "+fmtSize(a.size):""}${a.sign?" · "+esc(a.sign):""}</div></div></div>
+    <div class="app-desc">${esc(a.desc||"")}</div>${actions}</div>`;
+}
+
+function storeCommands(app, variant){
+  const pkg=variant?.package||app.package;
+  const url=variant?.url||app.url;
+  const file=variant?.file||app.file;
+  const savePath=app.savePath;
+  const I=CATALOG.install;
+  return [
+    {t:"0. 下载安装包（浏览器打开，或电脑下载后再推）",cmd:url},
+    {t:"1. 清理车机上旧 APK",cmd:I.cleanCmd},
+    {t:"2. 推送到车机（把下面本地路径换成你电脑上 APK 的实际路径）",cmd:`adb push <本地/${file}> ${savePath}`},
+    {t:"3. 常规安装",cmd:I.installCmd.replace("{path}",savePath)},
+    {t:"4. 校验已装",cmd:`pm list packages ${pkg}`},
+    {t:"5. 启动",cmd:I.launchCmd.replace("{package}",pkg)}
+  ];
+}
+
+function bindStoreActions(root){
+  root.querySelectorAll("[data-act]").forEach(btn=>{
+    btn.onclick=async ()=>{
+      const act=btn.dataset.act;
+      if(act==="install"){
+        const app=CATALOG.apps.find(a=>a.id===btn.dataset.id);
+        const v=app.variants?.[Number(btn.dataset.v??0)]||null;
+        if(ADB.client){ await directInstall(app,v); return; }
+        const cmds=storeCommands(app,v);
+        const out=document.createElement("div");
+        out.className="cmd";
+        out.innerHTML=cmds.map(x=>`<div><b>${esc(x.t)}</b></div><div class="mono">${esc(x.cmd)}</div>`).join("");
+        let panel=btn.closest(".app-card").querySelector(".install-panel");
+        if(!panel){ panel=document.createElement("div"); panel.className="install-panel"; btn.closest(".app-card").appendChild(panel); }
+        panel.innerHTML=out.innerHTML+`<div class="row" style="margin-top:8px"><button class="btn btn-sm" data-copy="${esc(cmds.map(x=>x.cmd).join("\n"))}">复制全部命令</button></div>`;
+        panel.querySelectorAll("[data-copy]").forEach(b=>b.onclick=()=>copyText(b.dataset.copy));
+      }else{
+        const pkg=btn.dataset.pkg;
+        if(ADB.client){
+          try{
+            if(act==="launch") await ADB.shellLog(["monkey","-p",pkg,"-c","android.intent.category.LAUNCHER","1"]);
+            else if(act==="stop") await ADB.shellLog(["am","force-stop",pkg]);
+            else{ await ADB.shellLog(["pm","uninstall",pkg]); installed.delete(pkg); render(); }
+          }catch(e){ ADB.log("失败："+e.message); }
+          return;
+        }
+        const map={
+          launch:()=>CATALOG.install.launchCmd.replace("{package}",pkg),
+          stop:()=>`am force-stop ${pkg}`,
+          uninstall:()=>`pm uninstall ${pkg}`
+        };
+        const cmd=map[act]();
+        const panel=document.createElement("div");
+        panel.className="cmd"; panel.style.marginTop="8px"; panel.textContent=cmd;
+        btn.closest(".pkg-row, .app-card").appendChild(panel);
+      }
+    };
+  });
+  root.querySelectorAll("[data-copy]").forEach(b=>{ b.onclick=()=>copyText(b.dataset.copy); });
+}
+
+function renderStoreInstalled(c){
+  const wrap=c.querySelector("#st-installed");
+  const pkgs=[...installed].sort();
+  if(!pkgs.length){ wrap.innerHTML=`<div class="small muted">尚未识别到已装应用</div>`; return; }
+  wrap.innerHTML=pkgs.map(p=>{
+    const meta=CATALOG.apps.find(a=>a.package===p);
+    const name=meta?meta.name:p;
+    return `<div class="pkg-row"><span class="pkg-name">${esc(name)} <span class="mono muted">${esc(p)}</span></span><span class="pkg-actions">
+      <button class="btn btn-sm" data-act="launch" data-pkg="${esc(p)}">启动</button>
+      <button class="btn btn-sm" data-act="stop" data-pkg="${esc(p)}">停止</button>
+      <button class="btn btn-danger btn-sm" data-act="uninstall" data-pkg="${esc(p)}">卸载</button></span></div>`;
+  }).join("");
+  bindStoreActions(wrap);
+}
+
+function renderFsList(c){
+  const wrap=c.querySelector("#fs-pkgs");
+  wrap.innerHTML=CATALOG.apps.map(a=>`<label class="pkg-row"><input type="checkbox" data-fs="${esc(a.package)}" ${installed.has(a.package)?"checked":""}><span class="pkg-name">${esc(a.name)} <span class="mono muted">${esc(a.package)}</span></span></label>`).join("");
+  wrap.querySelectorAll("input").forEach(i=>i.onchange=fsCount);
+}
+function fsCount(){
+  const n=document.querySelectorAll("#fs-pkgs input:checked").length;
+  $("#fs-count").textContent=`已选 ${n} / 最多 20 个`;
+  if(n>20){ [...document.querySelectorAll("#fs-pkgs input:checked")].slice(20).forEach(i=>i.checked=false); toast("最多选择 20 个","err"); fsCount(); }
+}
+
+/* ============================================================
+ * 6. 视图：增强壁纸（新方式 / direct）
+ * ============================================================ */
+const wpSlots=new Array(5).fill(null); // File
+let wpCurrent=0;
+function renderWallNew(c){
+  const D=CATALOG.direct;
+  c.innerHTML=`
+  <div class="card">
+    <h3 class="card-title">增强壁纸 · 新方式</h3>
+    <p class="card-desc">最多选择 ${D.slots.length} 张图片，指定其中一张作为当前壁纸。图片在本地裁剪缩放为 ${D.width}×${D.height} 后生成推送与主题服务命令。原站在设备侧探测：<code>service list</code> 含 <code>${esc(D.serviceName)}</code>，且事务 ${D.probeTx} 探测成功。</p>
+    <div id="wp-new-hint"></div>
+    <div class="wp-grid" id="wp-slots"></div>
+    <div style="margin-top:14px"><div class="small muted" style="margin-bottom:8px">当前壁纸</div><div class="wp-current-list" id="wp-current"></div></div>
+    <div class="row" style="margin-top:14px">
+      <button class="btn btn-primary" id="wp-apply">生成壁纸命令</button>
+      <button class="btn" id="wp-restore">生成恢复默认命令</button>
+      <button class="btn" id="wp-clear">清空选择</button>
+      <span class="small muted" id="wp-count">已选 0 张</span>
+    </div>
+  </div>
+  <div class="card">
+    <h3 class="card-title">执行计划</h3>
+    <div id="wp-plan" class="empty">选择图片后在此生成命令</div>
+  </div>`;
+
+  drawSlots();
+  $("#wp-clear").onclick=()=>{ wpSlots.fill(null); wpCurrent=0; drawSlots(); };
+  $("#wp-apply").onclick=()=>{ if(!wpSlots.some(Boolean)){ toast("请至少选择 1 张壁纸","err"); return; } buildWallPlan(false); };
+  $("#wp-restore").onclick=buildWallRestore;
+}
+
+function drawSlots(){
+  const D=CATALOG.direct;
+  const grid=$("#wp-slots"); if(!grid) return;
+  grid.innerHTML=wpSlots.map((f,i)=>{
+    const url=f?URL.createObjectURL(f):null;
+    return `<div class="wp-slot" data-idx="${i}" style="${url?`background-image:url("${url}")`:""}">${f?"":`<span class="wp-slot-tag">${i+1}</span>`}</div>`;
+  }).join("");
+  $("#wp-count").textContent=`已选 ${wpSlots.filter(Boolean).length} 张`;
+  const chosen=wpSlots.map((f,i)=>f?i:-1).filter(i=>i>=0);
+  $("#wp-current").innerHTML=chosen.length?chosen.map(i=>`<label class="wp-current-item ${i===wpCurrent?"on":""}"><input type="radio" name="wp-new-current" value="${i}" ${i===wpCurrent?"checked":""}><span>壁纸 ${i+1}</span></label>`).join(""):'<span class="small muted">请先选择图片</span>';
+  $("#wp-current").querySelectorAll("input").forEach(r=>r.onchange=()=>{ wpCurrent=Number(r.value); drawSlots(); });
+  grid.querySelectorAll(".wp-slot").forEach(s=>s.onclick=()=>{
+    const idx=Number(s.dataset.idx);
+    const inp=document.createElement("input"); inp.type="file"; inp.accept=".png,.jpg,.jpeg,.webp,.bmp";
+    inp.onchange=()=>{ if(inp.files?.[0]){ wpSlots[idx]=inp.files[0]; drawSlots(); buildWallPlan(false);} };
+    inp.click();
+  });
+}
+
+/* 本地裁剪缩放：居中裁剪到 1920×1080，返回 PNG Blob */
+async function resizeWall(file){
+  const D=CATALOG.direct;
+  const bmp=await createImageBitmap(file);
+  const r=Math.max(D.width/bmp.width, D.height/bmp.height);
+  const w=Math.max(1,Math.round(bmp.width*r)), h=Math.max(1,Math.round(bmp.height*r));
+  const cv=document.createElement("canvas"); cv.width=D.width; cv.height=D.height;
+  cv.getContext("2d").drawImage(bmp,(D.width-w)/2,(D.height-h)/2,w,h);
+  bmp.close?.();
+  return await new Promise(d=>cv.toBlob(d,"image/png"));
+}
+
+async function buildWallPlan(isRestore){
+  const D=CATALOG.direct;
+  const dir=D.dirs[0];
+  const picked=wpSlots.map((f,i)=>f?i:-1).filter(i=>i>=0);
+  if(!picked.length){ $("#wp-plan").className="empty"; $("#wp-plan").textContent="选择图片后在此生成命令"; return; }
+  const lines=[];
+  lines.push(`# 探测主题服务（确认设备支持新方式）`);
+  lines.push(`service list`);
+  lines.push(`service call ${D.serviceName} ${D.probeTx} s16 ${D.descriptor}`);
+  lines.push(`# 确认图片目录存在其一`);
+  D.dirs.forEach(d=>lines.push(`ls -d ${d}`));
+  lines.push(`# 推送并扫描（每张一条；文件名对应槽位 wallpaper_1 ~ 5）`);
+  for(const i of picked){
+    const slot=D.slots[i];
+    let blob,ext="png";
+    try{ blob=await resizeWall(wpSlots[i]); }catch{ blob=wpSlots[i]; ext=wpSlots[i].name.match(/\.([a-z0-9]+)$/i)?.[1]||"png"; }
+    // 下载处理后的本地文件供 adb push
+    const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download=`${slot}.png`;
+    lines.push(`adb push <本地/${slot}.png> ${dir}/${slot}.png`);
+    lines.push(`am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file://${dir}/${slot}.png`);
+  }
+  lines.push(`# 应用当前壁纸（第 ${wpCurrent+1} 张 = ${D.slots[wpCurrent]}）`);
+  lines.push(`service call ${D.serviceName} ${D.applyTx} s16 ${D.descriptor} s16 ${D.slots[wpCurrent]} i32 0`);
+  const plan=$("#wp-plan"); plan.className="";
+  plan.innerHTML=`<div class="cmd">${lines.map(esc).join("\n")}</div>
+    <div class="row" style="margin-top:8px">
+      <button class="btn btn-sm" data-copy="${esc(lines.join("\n"))}">复制命令</button>
+      <button class="btn btn-sm" id="wp-download-all">下载处理后的壁纸</button>
+      <button class="btn btn-sm" id="wp-direct-apply">直连推送并应用</button>
+    </div>`;
+  plan.querySelector("#wp-download-all").onclick=async()=>{
+    for(const i of picked){ const blob=await resizeWall(wpSlots[i]); const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download=`${D.slots[i]}.png`; a.click(); }
+  };
+  plan.querySelector("#wp-direct-apply").onclick=directApplyWall;
+  plan.querySelectorAll("[data-copy]").forEach(b=>b.onclick=()=>copyText(b.dataset.copy));
+}
+
+function buildWallRestore(){
+  const D=CATALOG.direct, dir=D.dirs[0];
+  const lines=[
+    `# 恢复默认壁纸`,
+    `service call ${D.serviceName} ${D.applyTx} s16 ${D.descriptor} s16 ${D.defaultName} i32 0`,
+    `# 清理槽位图片`,
+    D.slots.map(s=>`rm -f ${dir}/${s}.*`).join("\n")
+  ];
+  const plan=$("#wp-plan"); plan.className="";
+  plan.innerHTML=`<div class="cmd">${lines.map(esc).join("\n")}</div><div class="row" style="margin-top:8px"><button class="btn btn-sm" data-copy="${esc(lines.join("\n"))}">复制命令</button></div>`;
+  plan.querySelector("[data-copy]").onclick=()=>copyText(plan.querySelector("[data-copy]").dataset.copy);
+}
+
+/* ============================================================
+ * 7. 视图：经典壁纸（服务端合成 · 离线可行性）
+ * ============================================================ */
+function renderWallClassic(c){
+  const K=CATALOG.classic, D=CATALOG.direct;
+  c.innerHTML=`
+  <div class="card">
+    <h3 class="card-title">经典壁纸 · 原站实现链路</h3>
+    <p class="card-desc">原站「经典方式」不是直接写图片，而是把日间 5 张 / 夜间 5 张图片合成进一个 overlay 壁纸 APK，安装后用 overlay 覆盖到桌面主题。</p>
+    <div class="rows">
+      <div class="cmd">1. 浏览器把 day1-5 / night1-5 图片以 FormData 提交到服务端<br>POST /api/wallpaper/build（预设包：POST /api/wallpaper/default）<br>2. 轮询 GET /api/wallpaper/status/{taskId}（progress / status / message）<br>3. 生成完成后下载服务端合成的 APK：GET /api/wallpaper/download/{taskId}<br>4. 推送到车机 ${esc(K.remotePath)} 并安装<br>5. ${esc(K.enableCmd.replace("{package}",K.package))} 启用；验证：cmd overlay list 中 [x] ${esc(K.package)}</div>
+    </div>
+  </div>
+  <div class="card">
+    <h3 class="card-title">离线可行性结论</h3>
+    <div class="note">经典方式<strong>不能由纯网页离线复刻</strong>。合成 overlay APK 涉及：模板 APK 资源槽位替换、打包对齐、平台/厂商证书签名、overlay 配置校验——这些浏览器前端都做不了，必须在电脑端用打包工具（aapt/apksigner 或自研模板 + 签名）完成。</div>
+    <div class="rows" style="margin-top:14px">
+      <div class="cmd">离线复刻需要自备：<br>• 一份 overlay 壁纸 APK 模板（含日间/夜间图片槽位与 overlay 配置）<br>• 把选中图片按 1920×1080 裁剪后替换模板资源<br>• 用平台密钥重签（或与车机既有 overlay 同证书）<br>• 推送到车机后执行下面命令启用</div>
+    </div>
+  </div>
+  <div class="card">
+    <h3 class="card-title">经典方式相关命令（拿到合成包后执行）</h3>
+    <div class="cmd"># 安装合成的 overlay 壁纸包
+pm install -g -r -d -i com.android.shell ${esc(K.remotePath)}
+# 启用
+${esc(K.enableCmd.replace("{package}",K.package))}
+# 验证
+cmd overlay list
+# 停用 / 恢复原生
+${esc(K.disableCmd.replace("{package}",K.package))}</div>
+  </div>
+  <div class="card">
+    <h3 class="card-title">对比：增强壁纸（新方式）为何可以离线</h3>
+    <p class="card-desc">新方式不打包 APK：图片直接写入车机目录，再通过车机主题服务 <code>${esc(D.serviceName)}</code>（描述符 <code>${esc(D.descriptor)}</code>）切换槽位。前端只做图片裁剪缩放与命令拼装，见「增强壁纸」页。</p>
+  </div>`;
+}
+
+/* ============================================================
+ * 8. 视图：系统命令（设备信息 / 快捷命令）
+ * ============================================================ */
+const DEVICE_INFO=[
+  {label:"车辆识别代码",keys:["persist.vendor.bosch.cfg.diag.vin","ro.vendor.autolink.car.vin"]},
+  {label:"设备型号",keys:["ro.product.model"]},
+  {label:"构建编号",keys:["ro.build.display.id"]},
+  {label:"构建时间",keys:["ro.build.date"]},
+  {label:"硬件平台",keys:["ro.hardware"]},
+  {label:"设备序列号",keys:["ro.serialno"]},
+  {label:"系统版本",keys:["ro.build.version.release"]},
+  {label:"Android SDK",keys:["ro.build.version.sdk"]},
+  {label:"厂商",keys:["ro.product.manufacturer"]},
+  {label:"固件版本",keys:["ro.product.build.version.chery"]},
+  {label:"软件版本",keys:["ro.product.build.version.autolink"]},
+  {label:"主板型号",keys:["ro.board.platform"]},
+  {label:"系统架构",keys:["ro.product.cpu.abi"]},
+  {label:"屏幕分辨率",shell:"wm size"},
+  {label:"屏幕密度",shell:"wm density"},
+  {label:"电池电量",shell:"dumpsys battery | grep level"},
+  {label:"总内存",shell:"cat /proc/meminfo | grep MemTotal"},
+  {label:"内部存储",shell:"df -h /data"}
+];
+const ADV_CMDS=[
+  {label:"未知来源权限",cmd:"settings put secure install_non_market_apps 1"},
+  {label:"允许 ADB 安装",cmd:"setprop persist.sv.enable_adb_install 1"},
+  {label:"进入 Recovery 模式",cmd:"setprop vendor.bosch.recovery.mode 1"}
+];
+function renderSystem(c){
+  c.innerHTML=`
+  <div class="card">
+    <h3 class="card-title">设备信息（只读查询）</h3>
+    <p class="card-desc">每条命令在车机 ADB Shell 执行后把结果填回本表。</p>
+    <table><thead><tr><th>字段</th><th>命令</th><th>操作</th></tr></thead><tbody>
+    ${DEVICE_INFO.map((d,i)=>`<tr><td>${esc(d.label)}</td><td class="mono">${d.shell?esc(d.shell):d.keys.map(k=>`getprop ${k}`).join(" 或 ")}</td><td><button class="btn btn-sm" data-copy="${esc(d.shell||d.keys.map(k=>`getprop ${k}`).join(" || true"))}">复制</button></td></tr>`).join("")}
+    </tbody></table>
+  </div>
+  <div class="card">
+    <h3 class="card-title">快捷命令</h3>
+    <div class="pkg-list">${ADV_CMDS.map(a=>`<div class="pkg-row"><span class="pkg-name">${esc(a.label)}</span><span class="pkg-actions"><button class="btn btn-sm" data-copy="${esc(a.cmd)}">复制命令</button></span></div>`).join("")}</div>
+  </div>`;
+  c.querySelectorAll("[data-copy]").forEach(b=>b.onclick=()=>copyText(b.dataset.copy));
+}
+
+/* ============================================================
+ * 9. 视图：链接清单
+ * ============================================================ */
+function renderLinks(c){
+  const apks=[...CATALOG.apps];
+  apks.forEach(a=>(a.variants||[]).forEach(v=>apks.push({...a,url:v.url,file:v.file,size:v.size,name:a.name+(v.label?" · "+v.label:"")})));
+  const api=["/api/ticket","/api/license/bind","/api/license/redeem","/api/entitlement","/api/pay/plans","/api/pay/create_order","/api/pay/query_order","/api/device-heartbeat","/api/device/adb-result","/api/bundle","/api/resource/component","/api/wallpaper/build","/api/wallpaper/status/{taskId}","/api/wallpaper/download/{taskId}","/api/wallpaper/default"];
+  const data=["/data/app-catalog.json","/data/livewallpaper-spec.json","/data/overlay-catalog.json","/data/system-presets.json","/data/author.json","/data/checkin-schema.json"];
+  c.innerHTML=`
+  <div class="card">
+    <h3 class="card-title">APK 下载链接（CDN: appsBase）</h3>
+    <table><thead><tr><th>应用</th><th>文件</th><th>大小</th><th>链接</th></tr></thead>
+    <tbody>${apks.map(a=>`<tr><td>${esc(a.name)}</td><td class="mono">${esc(a.file)}</td><td>${fmtSize(a.size)}</td><td><a href="${esc(a.url)}" target="_blank" rel="noopener">${esc(a.url)}</a></td></tr>`).join("")}</tbody></table>
+  </div>
+  <div class="card">
+    <h3 class="card-title">首屏组件 helper 与桌面 SystemUI</h3>
+    <table><thead><tr><th>角色</th><th>包名 / 路径</th><th>说明</th></tr></thead><tbody>
+      <tr><td>helper（已内嵌）</td><td class="mono">${esc(HELPER.package)}<br>/api/resource/component</td><td>v1.0，平台测试证书；接收器 ${esc(HELPER.applyReceiver)} / ${esc(HELPER.labelReceiver)}；读取 ${esc(HELPER.payloadPath)}，结果写 ${esc(HELPER.resultPath)}。备用路径 /private-apps/MyCar Resources.apk 在原站已 404。</td></tr>
+      <tr><td>桌面 SystemUI</td><td class="mono">${esc(HELPER.sysui)}</td><td>dock 桌面插件（AppCenterActivity / AppStoreService）；helper 经 createPackageContext 写入其共享配置 ${esc(HELPER.prefsName)} / ${esc(HELPER.prefsKey)}；内置默认槽位见 assets/config_apps.json。应用后需 force-stop 再重启该组件。</td></tr>
+    </tbody></table>
+  </div>
+  <div class="card">
+    <h3 class="card-title">应用图标</h3>
+    <div class="rows">${[...new Set(CATALOG.apps.map(a=>a.icon))].map(u=>`<div class="pkg-row"><span class="pkg-name mono">${esc(u)}</span><button class="btn btn-sm" data-copy="${esc(u)}">复制</button></div>`).join("")}</div>
+  </div>
+  <div class="card">
+    <h3 class="card-title">后端接口（需鉴权 ticket，离线版不调用）</h3>
+    <div class="pkg-list">${api.map(x=>`<div class="pkg-row"><span class="pkg-name mono">${esc(x)}</span></div>`).join("")}</div>
+  </div>
+  <div class="card">
+    <h3 class="card-title">数据配置文件</h3>
+    <div class="pkg-list">${data.map(x=>`<div class="pkg-row"><span class="pkg-name mono">${esc(x)}</span></div>`).join("")}</div>
+  </div>
+  <div class="card">
+    <h3 class="card-title">外部链接</h3>
+    <div class="pkg-list">
+      <div class="pkg-row"><span class="pkg-name">作者主页（抖音）</span><a class="btn btn-sm" href="https://www.douyin.com/user/MS4wLjABAAAAth6_vbGGnakTiw9xBe6_19fjvA7WadKw7k8K5D_uPWbaDh22Kj_4mATeJi3B936G?from_tab_name=jtapp" target="_blank" rel="noopener">打开</a></div>
+      <div class="pkg-row"><span class="pkg-name">OTG 数据线（抖音）</span><a class="btn btn-sm" href="https://v.douyin.com/9tfppcTMMyU/" target="_blank" rel="noopener">打开</a></div>
+      <div class="pkg-row"><span class="pkg-name">氛围灯（抖音）</span><a class="btn btn-sm" href="https://v.douyin.com/iiP_KjykEoQ/" target="_blank" rel="noopener">打开</a></div>
+      <div class="pkg-row"><span class="pkg-name">悬浮桌板（抖音）</span><a class="btn btn-sm" href="https://v.douyin.com/zj4P3tbKdXs/" target="_blank" rel="noopener">打开</a></div>
+    </div>
+  </div>`;
+  c.querySelectorAll("[data-copy]").forEach(b=>b.onclick=()=>copyText(b.dataset.copy));
+}
+
+/* ============================================================
+ * 视图：设备连接（WebUSB 直连）
+ * ============================================================ */
+function renderDevice(c){
+  c.innerHTML=`
+  <div class="card">
+    <h3 class="card-title">WebUSB 直连车机</h3>
+    <p class="card-desc">使用 Chrome / Edge 浏览器 + OTG 数据线连接车机 USB，车机已开启 USB 调试并在弹窗授权。连接成功后，商店安装、桌面写入、壁纸推送均可在本工具内直接下发。</p>
+    <div class="adb-row">
+      <span class="adb-status" id="dev-status">未连接</span>
+      <button class="btn btn-primary" id="dev-connect">连接设备</button>
+      <button class="btn" id="dev-disconnect">断开</button>
+    </div>
+    <div class="env-note" style="margin-top:10px">非 Chrome/Edge 浏览器、本地 file:// 直开、或车机未开 USB 调试时无法直连；未连接时其余页面仍生成手动命令。</div>
+  </div>
+  <div class="card">
+    <h3 class="card-title">Shell 命令</h3>
+    <div class="adb-row">
+      <input id="dev-shell" placeholder="如 pm list packages -3" style="flex:1">
+      <button class="btn btn-primary" id="dev-run">执行</button>
+    </div>
+    <div id="adb-log" class="adb-log" style="margin-top:10px"></div>
+  </div>
+  <div class="card">
+    <h3 class="card-title">已装应用管理</h3>
+    <div class="adb-row"><button class="btn" id="dev-refresh">刷新应用列表</button></div>
+    <table style="margin-top:10px"><thead><tr><th>名称</th><th>包名</th><th>操作</th></tr></thead>
+    <tbody id="dev-pkg-body"><tr><td colspan="3" class="small muted">连接后点「刷新应用列表」</td></tr></tbody></table>
+  </div>
+  <div class="grid-3">
+    <div class="card">
+      <h3 class="card-title">本地 APK 推送安装</h3>
+      <input type="file" id="dev-apk" accept=".apk" multiple>
+      <div class="small muted" style="margin:6px 0">选择电脑上的 APK，直接推送安装到车机。</div>
+      <button class="btn btn-primary btn-sm" id="dev-local-install">推送并安装</button>
+    </div>
+    <div class="card">
+      <h3 class="card-title">按网址下载安装</h3>
+      <label class="field">APK 直链<input id="dev-url" placeholder="https://example.com/app.apk"></label>
+      <label class="field" style="margin-top:8px">安装后启动包名（可留空）<input id="dev-pkg" placeholder="com.xxx.app"></label>
+      <button class="btn btn-primary btn-sm" id="dev-url-install" style="margin-top:8px">车机下载并安装</button>
+    </div>
+    <div class="card">
+      <h3 class="card-title">首屏组件 helper</h3>
+      <p class="card-desc">内嵌 helper（${esc(HELPER.package)}）直连推送安装，用于桌面图标写入。</p>
+      <button class="btn btn-primary btn-sm" id="dev-helper-install">直连安装 helper</button>
+    </div>
+  </div>`;
+  $("#dev-connect").onclick=()=>ADB.connect();
+  $("#dev-disconnect").onclick=()=>ADB.disconnect();
+  $("#dev-run").onclick=devRunShell;
+  $("#dev-refresh").onclick=refreshDevicePkgs;
+  $("#dev-local-install").onclick=async ()=>{
+    const f=$("#dev-apk").files[0];
+    if(!f){ toast("请选择 APK","err"); return; }
+    try{ await devInstallLocal(f); }catch(e){ ADB.log("失败："+e.message); }
+  };
+  $("#dev-url-install").onclick=devInstallUrl;
+  $("#dev-helper-install").onclick=directInstallHelper;
+  refreshConnBadge();
+}
+
+render();
+</script>
+</body>
+</html>
