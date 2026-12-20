@@ -268,8 +268,10 @@ function toast(msg, err=false){ const t=document.createElement("div"); t.classNa
 async function copyText(t){ try{ await navigator.clipboard.writeText(t); toast("已复制"); }catch{ const ta=document.createElement("textarea"); ta.value=t; document.body.appendChild(ta); ta.select(); document.execCommand("copy"); ta.remove(); toast("已复制"); } }
 function apkIcon(app){ return app.icon ? `<div class="app-avatar"><img src="${app.icon}" alt="" loading="lazy" onerror="this.remove()"></div>` : `<div class="app-avatar">${esc(app.name.slice(0,2))}</div>`; }
 
-/* 已装应用（本地记录，由 `pm list packages -3` 输出粘贴比对） */
+/* 已装应用（本地记录，由 `pm list packages -3` 读取/粘贴比对） */
 const installed = new Set();
+/* 包名 → 车机读取到的真实应用名（来自 helper LABEL 广播） */
+const labelMap = {};
 
 /* ============================================================
  * WebUSB ADB 直连桥（ya-webadb / TangoADB）
@@ -314,6 +316,7 @@ const ADB = {
       this.log(`连接成功：${brand} ${model} Android ${ver}`);
       refreshConnBadge();
       if(typeof refreshDevicePkgs === "function") refreshDevicePkgs();
+      if(typeof refreshInstalledFromDevice === "function") refreshInstalledFromDevice();
     }catch(e){ this.log("连接失败：" + e.message); console.error(e); toast("连接失败：" + e.message, "err"); }
     this.connecting = false;
   },
@@ -374,7 +377,7 @@ async function refreshDevicePkgs(){
   if(!pkgs.length){ tb.innerHTML = `<tr><td colspan="3" class="small muted">无第三方应用</td></tr>`; return; }
   tb.innerHTML = pkgs.map(p => {
     const meta = CATALOG.apps.find(a => a.package === p);
-    const name = meta ? meta.name : p;
+    const name = labelMap[p] || (meta ? meta.name : p);
     return `<tr><td>${esc(name)}</td><td class="mono">${esc(p)}</td><td>
       <button class="btn btn-sm" data-dact="launch" data-pkg="${esc(p)}">启动</button>
       <button class="btn btn-sm" data-dact="stop" data-pkg="${esc(p)}">停止</button>
@@ -383,11 +386,89 @@ async function refreshDevicePkgs(){
   tb.querySelectorAll("button").forEach(b => b.onclick = async () => {
     const p = b.dataset.pkg, act = b.dataset.dact;
     try{
-      if(act === "launch") await ADB.shellLog(["monkey","-p",p,"-c","android.intent.category.LAUNCHER","1"]);
+      if(act === "launch") await launchApp(p);
       else if(act === "stop") await ADB.shellLog(["am","force-stop",p]);
-      else{ await ADB.shellLog(["pm","uninstall",p]); installed.delete(p); refreshDevicePkgs(); }
+      else{ await ADB.shellLog(["pm","uninstall",p]); installed.delete(p); refreshDevicePkgs(); refreshInstalledFromDevice(); }
     }catch(e){ ADB.log("失败：" + e.message); }
   });
+}
+
+/* 直连读取车机已装第三方应用，刷新商店/桌面列表的“已装”标记 */
+async function refreshInstalledFromDevice(){
+  if(!ADB.client) return;
+  let text = "";
+  try{ text = await ADB.shell(["pm","list","packages","-3"]); }catch(e){ ADB.log("读取应用列表失败：" + e.message); return; }
+  const pkgs = text.split("\n").map(l => l.replace("package:","").trim()).filter(Boolean);
+  installed.clear(); pkgs.forEach(p => installed.add(p));
+  renderStoreGroups(document); renderStoreInstalled(document); renderFsList(document);
+  const st = document.getElementById("st-state");
+  if(st) st.textContent = `已连接车机，识别到 ${pkgs.length} 个第三方应用`;
+}
+
+/* 解析 LABEL 广播产出的 包名###应用名 文本 */
+function parseLabels(text){
+  const map = {};
+  String(text||"").split(/\r?\n/).forEach(line=>{
+    const i = line.indexOf("###");
+    if(i > 0){ map[line.slice(0,i).trim()] = line.slice(i+3).trim(); }
+  });
+  delete map[HELPER.package];
+  return map;
+}
+
+/* 按原站 Wt 流程：每次写入前都重新推送并安装内嵌 helper，避免旧版缺少接收器 */
+async function ensureHelperInstalled(){
+  const b = atob(HELPER.b64);
+  const arr = new Uint8Array(b.length);
+  for(let i=0;i<b.length;i++) arr[i]=b.charCodeAt(i);
+  const blob = new Blob([arr], {type:"application/vnd.android.package-archive"});
+  await ADB.pushBlob(HELPER.helperPath, blob);
+  const ret = await ADB.shellLog(["pm","install","-r","-d",HELPER.helperPath]);
+  if(!/success/i.test(String(ret))) throw new Error("helper 安装未成功，请在车机确认系统提示后重试");
+  await ADB.shell(["pm","uninstall","com.jtgj.firstscreen"]);
+}
+
+/* 经 LabelReceiver 拉取全部已装应用真实名称，写入 labelMap */
+async function fetchDeviceLabels(){
+  if(!ADB.client){ toast("请先连接车机","err"); return labelMap; }
+  await ensureHelperInstalled();
+  await ADB.shellSh(`printf STALE > ${HELPER.labelPath} && chmod 666 ${HELPER.labelPath}`);
+  await ADB.shell(["am","broadcast","-a",HELPER.labelAction,"-n",`${HELPER.package}/${HELPER.labelReceiver}`]);
+  let out = "";
+  for(let i=0;i<16;i++){
+    await new Promise(r=>setTimeout(r,500));
+    out = (await ADB.shell(["cat",HELPER.labelPath])).trim();
+    if(out.includes("###")) break;
+  }
+  Object.assign(labelMap, parseLabels(out));
+  renderFsList(document); renderStoreInstalled(document);
+  ADB.log(`已读取 ${Object.keys(labelMap).length} 个应用名称`);
+  return labelMap;
+}
+
+/* 启动应用：先 resolve-activity 取启动组件，am start -n 优先，再兜底 MAIN/LAUNCHER 与 monkey */
+async function launchApp(pkg){
+  if(!ADB.client){ toast("请先连接车机","err"); return false; }
+  if(!pkg) return false;
+  let comp = "";
+  try{
+    const ra = (await ADB.shell(["cmd","package","resolve-activity","--brief","-a","android.intent.action.MAIN","-c","android.intent.category.LAUNCHER","-p",pkg]));
+    comp = ra.split(/\r?\n/).map(s=>s.trim()).find(s=>s.includes("/") && !s.startsWith("priority=") && !/no activity/i.test(s)) || "";
+  }catch(e){}
+  const tries = [];
+  if(comp) tries.push(["am","start","-n",comp]);
+  tries.push(["am","start","-a","android.intent.action.MAIN","-c","android.intent.category.LAUNCHER","-p",pkg]);
+  tries.push(["monkey","-p",pkg,"-c","android.intent.category.LAUNCHER","1"]);
+  for(const cmd of tries){
+    let out = "";
+    try{ out = (await ADB.shellLog(cmd)) || ""; }catch(e){ out = String(e.message); }
+    const bad = /error|exception|no activities found|not found|permission denied/i.test(out);
+    const ok = /starting: intent|events injected|success|status: ok|activity/i.test(out);
+    if(!bad && ok) return true;
+  }
+  try{ const pid = await ADB.shell(["pidof",pkg]); if(/\d/.test(pid)) return true; }catch(e){}
+  ADB.log(`启动 ${pkg} 失败：未找到可启动的组件`);
+  return false;
 }
 
 async function devRunShell(){
@@ -400,7 +481,7 @@ async function devInstallLocal(file){
   const remote = "/storage/emulated/0/Download/upload_" + Date.now() + ".apk";
   await ADB.installBlob(remote, file);
   await ADB.shell(["rm","-f",remote]);
-  refreshDevicePkgs();
+  refreshDevicePkgs(); refreshInstalledFromDevice();
 }
 
 async function devInstallUrl(){
@@ -413,7 +494,7 @@ async function devInstallUrl(){
   const ret = await ADB.shellLog(["pm","install","-g","-r","-d",remote]);
   await ADB.shellLog(["setprop","persist.sv.enable_adb_install","0"]);
   await ADB.shell(["rm","-f",remote]);
-  if(ret.includes("Success")){ if(pkg) await ADB.shellLog(["monkey","-p",pkg,"-c","android.intent.category.LAUNCHER","1"]); refreshDevicePkgs(); }
+  if(ret.includes("Success")){ if(pkg) await launchApp(pkg); refreshDevicePkgs(); refreshInstalledFromDevice(); }
 }
 
 /* ---- helper 直连安装 / 桌面配置直连写入 ---- */
@@ -430,11 +511,15 @@ async function directInstallHelper(){
 
 async function directApplyDesktop(clear){
   if(!ADB.client){ toast("请先在「设备连接」页连接车机","err"); return; }
+  await ensureHelperInstalled();
   let payload;
   if(clear){ payload = JSON.stringify({clear:true}); }
   else{
-    const pkgs = [...document.querySelectorAll("#fs-pkgs input:checked")].map(i => i.dataset.fs).filter(Boolean);
+    const picked = [...document.querySelectorAll("#fs-pkgs input:checked")].map(i => i.dataset.fs).filter(Boolean);
+    // 与原站一致：排除 helper 自身、.plugin 包，最多 20 个
+    const pkgs = [...new Set(picked)].filter(p => p && p !== HELPER.package && !p.toLowerCase().endsWith(".plugin")).slice(0, 20);
     if(!pkgs.length){ toast("请先勾选应用","err"); return; }
+    await fetchDeviceLabels(); // 先刷新标签文件，桌面图标读取真实应用名
     payload = JSON.stringify({apps:pkgs});
   }
   const q = payload.replace(/'/g, "'\\''");
@@ -454,7 +539,7 @@ async function directApplyDesktop(clear){
     await ADB.shell(["am","start","-n",`${HELPER.sysui}/.dock.appstore.AppCenterActivity`]);
     ADB.log("桌面已重启");
   }else{
-    ADB.log("写入未成功，未重启桌面");
+    ADB.log("写入未成功，未重启桌面：" + (result || "超时"));
   }
 }
 
@@ -474,6 +559,7 @@ async function directInstall(app, v){
   if(ret.includes("Success")){
     ADB.log(`✅ ${app.name} 安装成功`);
     installed.add(v?.package || app.package);
+    await refreshInstalledFromDevice();
     render();
   }else{
     ADB.log(`❌ ${app.name} 安装失败：` + ret.trim());
@@ -607,7 +693,10 @@ function renderStore(c){
   ];
   $("#fs-helper-cmd").textContent=helperInstallCmds.join("\n");
 
-  $("#st-refresh").onclick=()=>{ toast("请先在车机执行 pm list packages -3 并粘贴到上方"); };
+  $("#st-refresh").onclick=async ()=>{
+    if(ADB.client){ await refreshInstalledFromDevice(); toast(`已刷新，识别 ${installed.size} 个第三方应用`); }
+    else{ toast("未连接车机：可在下方粘贴 pm list packages -3 输出比对"); }
+  };
   $("#st-apply-installed").onclick=()=>{
     installed.clear();
     $("#st-installed-input").value.split(/\n/).forEach(l=>{ l=l.trim(); if(l.startsWith("package:")) installed.add(l.slice(8)); });
@@ -645,13 +734,20 @@ function renderStore(c){
     const cmds=applyFlow(payload);
     $("#fs-out").innerHTML=`<div class="note" style="margin-bottom:8px">清除所选动态应用，恢复 SystemUI 内置默认桌面槽位。</div><div class="cmd">${cmds.map(esc).join("\n")}</div><div class="row" style="margin-top:8px"><button class="btn btn-sm" data-copy="${esc(cmds.join("\n"))}">复制命令</button><button class="btn btn-sm" data-copy="${esc(payload)}">复制 payload JSON</button></div>`;
   };
-  $("#fs-label").onclick=()=>{
+  $("#fs-label").onclick=async ()=>{
+    if(ADB.client){
+      await fetchDeviceLabels();
+      const n = Object.keys(labelMap).length;
+      $("#fs-out").innerHTML=`<div class="note" style="margin-bottom:8px">已直连读取 ${n} 个应用名称，桌面图标将显示真实名称。</div>`;
+      return;
+    }
     const cmds=[
       `# 读取已装应用名，写入 ${HELPER.labelPath}（包名###应用名，每行一条）`,
       `am broadcast -a ${HELPER.labelAction} -n ${HELPER.package}/${HELPER.labelReceiver}`,
       `cat ${HELPER.labelPath}`
     ];
     $("#fs-out").innerHTML=`<div class="cmd">${cmds.map(esc).join("\n")}</div><div class="row" style="margin-top:8px"><button class="btn btn-sm" data-copy="${esc(cmds.join("\n"))}">复制命令</button></div>`;
+    c.querySelectorAll("[data-copy]").forEach(b=>b.onclick=()=>copyText(b.dataset.copy));
   };
   $("#fs-direct-install-helper").onclick=directInstallHelper;
   $("#fs-direct-apply").onclick=()=>directApplyDesktop(false);
@@ -731,9 +827,9 @@ function bindStoreActions(root){
         const pkg=btn.dataset.pkg;
         if(ADB.client){
           try{
-            if(act==="launch") await ADB.shellLog(["monkey","-p",pkg,"-c","android.intent.category.LAUNCHER","1"]);
+            if(act==="launch") await launchApp(pkg);
             else if(act==="stop") await ADB.shellLog(["am","force-stop",pkg]);
-            else{ await ADB.shellLog(["pm","uninstall",pkg]); installed.delete(pkg); render(); }
+            else{ await ADB.shellLog(["pm","uninstall",pkg]); installed.delete(pkg); refreshInstalledFromDevice(); render(); }
           }catch(e){ ADB.log("失败："+e.message); }
           return;
         }
@@ -758,7 +854,7 @@ function renderStoreInstalled(c){
   if(!pkgs.length){ wrap.innerHTML=`<div class="small muted">尚未识别到已装应用</div>`; return; }
   wrap.innerHTML=pkgs.map(p=>{
     const meta=CATALOG.apps.find(a=>a.package===p);
-    const name=meta?meta.name:p;
+    const name=labelMap[p]||(meta?meta.name:p);
     return `<div class="pkg-row"><span class="pkg-name">${esc(name)} <span class="mono muted">${esc(p)}</span></span><span class="pkg-actions">
       <button class="btn btn-sm" data-act="launch" data-pkg="${esc(p)}">启动</button>
       <button class="btn btn-sm" data-act="stop" data-pkg="${esc(p)}">停止</button>
@@ -768,8 +864,15 @@ function renderStoreInstalled(c){
 }
 
 function renderFsList(c){
-  const wrap=c.querySelector("#fs-pkgs");
-  wrap.innerHTML=CATALOG.apps.map(a=>`<label class="pkg-row"><input type="checkbox" data-fs="${esc(a.package)}" ${installed.has(a.package)?"checked":""}><span class="pkg-name">${esc(a.name)} <span class="mono muted">${esc(a.package)}</span></span></label>`).join("");
+  const wrap=c.querySelector("#fs-pkgs"); if(!wrap) return;
+  const prev=new Set([...wrap.querySelectorAll("input:checked")].map(i=>i.dataset.fs));
+  const metaByPkg=new Map(CATALOG.apps.map(a=>[a.package,a]));
+  const pkgs=[...new Set([...metaByPkg.keys(), ...installed])].filter(p=>p && p!==HELPER.package && !p.toLowerCase().endsWith(".plugin"));
+  wrap.innerHTML=pkgs.map(p=>{
+    const meta=metaByPkg.get(p);
+    const name=labelMap[p]||(meta?meta.name:p);
+    return `<label class="pkg-row"><input type="checkbox" data-fs="${esc(p)}" ${prev.has(p)?"checked":""}><span class="pkg-name">${esc(name)} <span class="mono muted">${esc(p)}</span></span></label>`;
+  }).join("");
   wrap.querySelectorAll("input").forEach(i=>i.onchange=fsCount);
 }
 function fsCount(){
