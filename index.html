@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>车机工具 v2 · WebUSB 直连版（应用商店 / 壁纸 / 桌面配置）</title>
+<title>车机工具 V1.2</title>
 <style>
 :root{--bg:#0D1722;--bg-soft:#111E2B;--input:#0B1620;--card:#172635;--card-2:#1E3043;--line:#33475A;--line-soft:#26343F;--text:#E7EEF4;--muted:#9BAEBD;--fill-weak:rgba(255,255,255,.06);--fill-2:rgba(255,255,255,.09);--primary:#3A9D6E;--primary-600:#2D6A4F;--warn:#74C69D;--danger:#F2B8B5;--on-primary:#fff;--primary-soft:rgba(82,183,136,.14);--primary-soft-2:rgba(82,183,136,.2);--primary-line:rgba(82,183,136,.45);--danger-soft:rgba(242,184,181,.14);--danger-line:rgba(242,184,181,.45);--radius:14px;--shadow:0 8px 24px rgba(0,0,0,.45)}
 @media (prefers-color-scheme:light){:root{--bg:#F6FAF7;--bg-soft:#fff;--input:#EAF1EC;--card:#fff;--card-2:#F1F6F2;--line:#C2D3C9;--line-soft:#DCEAE0;--text:#13231A;--muted:#5C6B62;--fill-weak:rgba(15,35,26,.05);--fill-2:rgba(15,35,26,.08);--primary:#2D6A4F;--primary-600:#40916C;--warn:#52B788;--danger:#A8453F;--primary-soft:rgba(45,106,79,.1);--primary-soft-2:rgba(45,106,79,.16);--primary-line:rgba(45,106,79,.4);--danger-soft:rgba(168,69,63,.1);--danger-line:rgba(168,69,63,.4);--shadow:0 8px 24px rgba(15,35,26,.1)}}
@@ -95,6 +95,20 @@ label.field{display:flex;flex-direction:column;gap:6px;font-size:13px;color:var(
 .adb-row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .adb-status{font-size:13px;color:var(--muted)}
 input#dev-shell,input#dev-url,input#dev-pkg{background:var(--input);border:1px solid var(--line);border-radius:10px;padding:9px 11px;color:var(--text);width:100%;font-size:13px;outline:none}
+
+#activation-overlay{display:none;position:fixed;inset:0;z-index:9999;background:#f5f5f5;align-items:center;justify-content:center}
+#activation-overlay.show{display:flex}
+.activation-card{max-width:420px;width:90%;background:#fff;border-radius:10px;box-shadow:0 6px 30px rgba(0,0,0,.15);padding:28px;text-align:center;box-sizing:border-box}
+.activation-card .ac-title{margin:10px 0 4px;color:#333;font-size:20px}
+.activation-card .ac-sub{color:#888;font-size:13px;margin:0 0 18px}
+.activation-machine{background:#f2f7ff;border:1px dashed #1976d2;border-radius:8px;padding:14px;margin-bottom:14px}
+.activation-machine .ac-label{font-size:12px;color:#666;margin-bottom:6px}
+#machine-code{font-family:monospace;font-size:22px;font-weight:bold;color:#0d47a1;letter-spacing:1px;word-break:break-all}
+#activation-input{width:100%;box-sizing:border-box;padding:12px;border:1px solid #ddd;border-radius:6px;font-size:15px;text-align:center;font-family:monospace;margin-bottom:14px}
+#activation-btn{width:100%;padding:12px;background:#4caf50;color:#fff;border:none;border-radius:6px;font-size:15px;cursor:pointer}
+#activation-btn:hover{background:#43a047}
+#activation-error{color:#c62828;font-size:13px;margin-top:10px;min-height:18px}
+.activation-note{margin-top:14px;font-size:11px;color:#bbb}
 </style>
 </head>
 <body>
@@ -103,8 +117,8 @@ input#dev-shell,input#dev-url,input#dev-pkg{background:var(--input);border:1px s
     <div class="brand">
       <div class="brand-logo">车</div>
       <div>
-        <div class="brand-name">车机工具 · 离线复刻</div>
-        <div class="brand-sub">基于 gj.qianxian.tech v4.1.3 逆向整理</div>
+        <div class="brand-name">车机工具</div>
+        <div class="brand-sub">版本 V1.2</div>
       </div>
     </div>
     <nav class="nav" id="nav">
@@ -114,7 +128,6 @@ input#dev-shell,input#dev-url,input#dev-pkg{background:var(--input);border:1px s
       <a class="nav-item" data-route="wallpaper">经典壁纸</a>
       <a class="nav-item" data-route="device">设备连接</a>
       <a class="nav-item" data-route="system">系统命令</a>
-      <a class="nav-item" data-route="links">链接清单</a>
     </nav>
     <div class="sidebar-footer">WebUSB 直连 / 未连接时生成命令</div>
   </aside>
@@ -122,16 +135,30 @@ input#dev-shell,input#dev-url,input#dev-pkg{background:var(--input);border:1px s
     <header class="topbar">
       <div>
         <div class="crumb" id="crumb">首页 / 工作台</div>
-        <h1 id="page-title">车机管理工具 · 离线复刻版</h1>
+        <h1 id="page-title">车机工具 V1.2</h1>
       </div>
       <div class="topbar-right"><span class="badge" id="conn-badge">未连接设备</span></div>
     </header>
     <div class="content" id="content"></div>
     <footer class="footer">
       <span>仅供个人学习研究 · 命令均需在已开启 ADB 的车机上手动执行</span>
-      <span id="footer-ver">离线复刻版</span>
+      <span id="footer-ver">V1.2</span>
     </footer>
   </main>
+</div>
+<div id="activation-overlay">
+  <div class="activation-card">
+    <h2 class="ac-title">工具激活</h2>
+    <div class="ac-sub">请将机器码发给服务商获取激活码</div>
+    <div class="activation-machine">
+      <div class="ac-label">本机机器码</div>
+      <div id="machine-code"></div>
+    </div>
+    <input id="activation-input" placeholder="请输入激活码">
+    <button id="activation-btn" onclick="activateTool()">确认激活</button>
+    <div id="activation-error"></div>
+    <div class="activation-note">激活信息保存在浏览器本地存储，清除缓存会需要重新激活</div>
+  </div>
 </div>
 <div class="toast-wrap" id="toast-wrap"></div>
 
@@ -488,7 +515,7 @@ function render(){
   $("#crumb").textContent=ROUTES[r].crumb;
   document.querySelectorAll(".nav-item").forEach(n=>n.classList.toggle("active",n.dataset.route===r));
   const c=$("#content"); c.innerHTML="";
-  ({home:renderHome,store:renderStore,device:renderDevice,wallpapernew:renderWallNew,wallpaper:renderWallClassic,system:renderSystem,links:renderLinks}[r])(c);
+  ({home:renderHome,store:renderStore,device:renderDevice,wallpapernew:renderWallNew,wallpaper:renderWallClassic,system:renderSystem}[r])(c);
 }
 window.addEventListener("hashchange",render);
 document.querySelectorAll(".nav-item").forEach(n=>n.addEventListener("click",()=>{ location.hash="#/"+n.dataset.route; }));
@@ -499,7 +526,7 @@ document.querySelectorAll(".nav-item").forEach(n=>n.addEventListener("click",()=
 function renderHome(c){
   c.innerHTML=`
   <div class="card">
-    <h3 class="card-title">车机管理工具 · 离线复刻说明</h3>
+    <h3 class="card-title">车机工具 V1.2 说明</h3>
     <p class="card-desc">原站是一套 SPA：目录与 APK 走静态 CDN，设备操作走浏览器 WebUSB ADB 直连车机；本离线版把目录、命令拼装、壁纸处理逻辑全部内联到本页，不依赖原站后端。</p>
     <div class="env-note">本页已接入 WebUSB ADB：在「设备连接」页用 Chrome/Edge 授权车机后，商店安装、桌面写入、壁纸推送均可直连下发；未连接设备时，各页面仍生成手动命令供 ADB Shell 粘贴执行。</div>
   </div>
@@ -1053,7 +1080,100 @@ function renderDevice(c){
   refreshConnBadge();
 }
 
+
+/* ============================================================
+ * 一机一码激活（HMAC-SHA256，与旧工具箱同一套方案）
+ * ============================================================ */
+const ACTIVATION_ENABLED = true;
+const ACTIVATION_SECRET = "CHEJI-ADB-KEY-3B3F1B002AA90359EEB2BAC3";
+const ACTIVATION_STORAGE_KEY = "tango_activation_v3";
+
+function bytesToHex(buf){
+  return Array.from(new Uint8Array(buf)).map(b=>b.toString(16).padStart(2,"0")).join("");
+}
+async function sha256Hex(text){
+  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+  return bytesToHex(buf);
+}
+async function hmacSha256Hex(secret, text){
+  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret), {name:"HMAC", hash:"SHA-256"}, false, ["sign"]);
+  const sig = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(text));
+  return bytesToHex(sig);
+}
+function groupCode(code, n){
+  const parts = [];
+  for(let i=0;i<code.length;i+=n) parts.push(code.slice(i,i+n));
+  return parts.join("-");
+}
+async function getMachineCode(){
+  const parts = [];
+  parts.push(navigator.userAgent||"");
+  parts.push(navigator.language||"");
+  parts.push(navigator.languages?navigator.languages.join(","):"");
+  try{ parts.push(Intl.DateTimeFormat().resolvedOptions().timeZone||""); }catch(e){}
+  parts.push(screen.width+"x"+screen.height+"x"+screen.colorDepth);
+  parts.push(navigator.hardwareConcurrency||"");
+  parts.push(navigator.platform||"");
+  try{
+    const c = document.createElement("canvas");
+    c.width = 240; c.height = 60;
+    const x = c.getContext("2d");
+    x.textBaseline = "top";
+    x.font = "14px Arial";
+    x.fillStyle = "#f60"; x.fillRect(0, 0, 240, 60);
+    x.fillStyle = "#069"; x.fillText("TangoADB-Fingerprint-2026", 2, 15);
+    x.fillStyle = "rgba(102,204,0,0.7)"; x.fillText("CHEJI-TOOLBOX", 2, 35);
+    parts.push(c.toDataURL());
+  }catch(e){}
+  try{
+    const gl = document.createElement("canvas").getContext("webgl");
+    if(gl){
+      const ext = gl.getExtension("WEBGL_debug_renderer_info");
+      if(ext) parts.push(String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL)||""));
+      parts.push(String(gl.getParameter(gl.RENDERER)||""));
+    }
+  }catch(e){}
+  const hash = await sha256Hex(parts.join("|"));
+  return hash.slice(0, 12).toUpperCase();
+}
+async function calcActivationCode(machineCode){
+  const h = await hmacSha256Hex(ACTIVATION_SECRET, "ACT:"+machineCode);
+  return groupCode(h.slice(0, 16).toUpperCase(), 4);
+}
+async function checkActivation(){
+  if(!ACTIVATION_ENABLED) return true;
+  if(!window.crypto || !crypto.subtle){
+    document.getElementById("activation-error").textContent = "当前环境不支持安全加密，请使用 HTTPS 在线访问";
+    document.getElementById("activation-overlay").classList.add("show");
+    return false;
+  }
+  const code = await getMachineCode();
+  document.getElementById("machine-code").textContent = groupCode(code, 4);
+  try{
+    const saved = localStorage.getItem(ACTIVATION_STORAGE_KEY);
+    if(saved === code) return true;
+  }catch(e){}
+  document.getElementById("activation-overlay").classList.add("show");
+  return false;
+}
+async function activateTool(){
+  const errBox = document.getElementById("activation-error");
+  const input = document.getElementById("activation-input").value.trim().toUpperCase().replace(/[\s-]/g, "");
+  if(!input){ errBox.textContent = "请输入激活码"; return; }
+  const code = await getMachineCode();
+  const expected = (await calcActivationCode(code)).replace(/-/g, "");
+  if(input === expected){
+    try{ localStorage.setItem(ACTIVATION_STORAGE_KEY, code); }catch(e){}
+    document.getElementById("activation-overlay").classList.remove("show");
+    errBox.textContent = "";
+    console.log("激活成功");
+  }else{
+    errBox.textContent = "❌ 激活码错误，请核对机器码后重试";
+  }
+}
+
 render();
+checkActivation();
 </script>
 </body>
 </html>
