@@ -354,9 +354,12 @@ const ADB = {
   },
   async installBlob(remotePath, blob){
     await this.pushBlob(remotePath, blob);
-    const ret = await this.shellLog(["pm","install","-g","-r","-d",remotePath]);
-    if(!ret.includes("Success")) throw new Error("安装返回：" + ret.trim());
-    return ret;
+    const n = await remoteSize(remotePath);
+    if(!n){ throw new Error("推送后未读到文件，请检查存储权限"); }
+    if(n !== blob.size) throw new Error(`推送大小不一致（期望 ${blob.size}，实际 ${n}），请重试`);
+    const r = await installFromPath(remotePath, n);
+    if(!r.ok) throw new Error("安装返回：" + String(r.out).trim().slice(0,300));
+    return r.out;
   }
 };
 
@@ -478,9 +481,11 @@ async function devRunShell(){
 }
 
 async function devInstallLocal(file){
-  const remote = "/storage/emulated/0/Download/upload_" + Date.now() + ".apk";
+  const remote = "/data/local/tmp/upload_" + Date.now() + ".apk";
+  ADB.log("推送本地 APK：" + file.name + "（" + fmtSize(file.size) + "）");
   await ADB.installBlob(remote, file);
-  await ADB.shell(["rm","-f",remote]);
+  ADB.log("✅ 安装成功：" + file.name);
+  await ADB.shell(["rm","-f",remote]).catch(()=>{});
   refreshDevicePkgs(); refreshInstalledFromDevice();
 }
 
@@ -488,13 +493,21 @@ async function devInstallUrl(){
   const url = document.getElementById("dev-url").value.trim();
   const pkg = document.getElementById("dev-pkg").value.trim();
   if(!url){ toast("请填 APK 下载直链","err"); return; }
-  const remote = "/storage/emulated/0/Download/custom_" + Date.now() + ".apk";
-  await ADB.shellLog(["setprop","persist.sv.enable_adb_install","1"]);
-  await ADB.shellLog(["curl","-L","--connect-timeout","30","--max-time","120","--retry","3","--insecure","-o",remote,url]);
-  const ret = await ADB.shellLog(["pm","install","-g","-r","-d",remote]);
-  await ADB.shellLog(["setprop","persist.sv.enable_adb_install","0"]);
-  await ADB.shell(["rm","-f",remote]);
-  if(ret.includes("Success")){ if(pkg) await launchApp(pkg); refreshDevicePkgs(); refreshInstalledFromDevice(); }
+  if(!ADB.client){ toast("请先在「设备连接」页连接车机","err"); return; }
+  const remote = "/data/local/tmp/custom_" + Date.now() + ".apk";
+  try{ await ADB.shell(["setprop","persist.sv.enable_adb_install","1"]); }catch(e){}
+  const size = await deviceDownload(url, remote);
+  if(!size){ ADB.log("❌ 车机端下载失败：改用电脑下载 APK 后走「本地 APK 推送安装」"); return; }
+  const r = await installFromPath(remote, size);
+  try{ await ADB.shell(["setprop","persist.sv.enable_adb_install","0"]); }catch(e){}
+  await ADB.shell(["rm","-f",remote]).catch(()=>{});
+  if(r.ok){
+    ADB.log("✅ 安装成功");
+    if(pkg) await launchApp(pkg);
+    refreshDevicePkgs(); refreshInstalledFromDevice();
+  }else{
+    ADB.log("❌ 安装失败：" + String(r.out).trim().slice(0,300));
+  }
 }
 
 /* ---- helper 直连安装 / 桌面配置直连写入 ---- */
@@ -543,27 +556,98 @@ async function directApplyDesktop(clear){
   }
 }
 
-/* ---- 商店直连安装 ---- */
+/* ---- 商店直连安装（多下载器 + 分片写入兜底） ---- */
+async function remoteSize(path){
+  const cmds = [["stat","-c","%s",path],["toybox","stat","-c","%s",path],["wc","-c",path]];
+  for(const c of cmds){
+    try{
+      const out = String(await ADB.shell(c)).trim().split(/\s+/)[0];
+      const n = parseInt(out,10);
+      if(!Number.isNaN(n) && n > 0) return n;
+    }catch(e){}
+  }
+  return 0;
+}
+
+/* 车机端下载：curl → wget → toybox wget → busybox wget，逐个校验文件大小 */
+async function deviceDownload(url, savePath){
+  const tries = [
+    ["curl","-L","-k","--connect-timeout","20","--max-time","600","--retry","2","-o",savePath,url],
+    ["wget","--no-check-certificate","-O",savePath,url],
+    ["toybox","wget","-O",savePath,url],
+    ["busybox","wget","--no-check-certificate","-O",savePath,url]
+  ];
+  for(const c of tries){
+    try{
+      await ADB.shell(["rm","-f",savePath]);
+      ADB.log("$ " + c[0] + " 下载中…");
+      const out = String(await ADB.shell(c) || "");
+      if(out.trim()) ADB.log(out.trim().slice(0,200));
+    }catch(e){ ADB.log(c[0] + " 不可用：" + e.message); continue; }
+    const n = await remoteSize(savePath);
+    if(n > 32768){ ADB.log(`下载完成：${fmtSize(n)}`); return n; }
+    ADB.log(c[0] + " 未产出有效文件（" + n + " 字节），换下一种");
+  }
+  return 0;
+}
+
+/* 安装：常规 pm install → pm install-create/write/commit 分片写入 */
+async function installFromPath(path, size){
+  let out = "";
+  try{ out = String(await ADB.shellLog(["pm","install","-g","-r","-d",path]) || ""); }
+  catch(e){ out = String(e.message); }
+  if(/Success/i.test(out)) return {ok:true, out, mode:"常规"};
+
+  ADB.log("常规安装未成功，改用分片写入…");
+  let sid = "";
+  try{
+    const cr = String(await ADB.shell(["pm","install-create","-r","-g","-i","com.android.shell"]));
+    const m = cr.match(/\[(\d+)\]/); sid = m ? m[1] : "";
+    if(!sid) return {ok:false, out:cr, mode:"分片"};
+    const w = String(await ADB.shellSh(`cat '${path}' | pm install-write -S ${size} ${sid} base -`) || "");
+    if(!/success/i.test(w)){
+      await ADB.shell(["pm","install-abandon",sid]).catch(()=>{});
+      return {ok:false, out:w, mode:"分片"};
+    }
+    const cm = String(await ADB.shell(["pm","install-commit",sid]) || "");
+    return {ok:/success/i.test(cm), out:cm, mode:"分片"};
+  }catch(e){ return {ok:false, out:e.message, mode:"分片"}; }
+}
+
 async function directInstall(app, v){
   if(!ADB.client){ toast("请先在「设备连接」页连接车机","err"); return; }
   const url = v?.url || app.url;
-  const savePath = app.savePath;
-  ADB.log(`开始安装【${app.name}】`);
-  await ADB.shellLog(["setprop","persist.sv.enable_adb_install","1"]);
-  await ADB.shellLog(["rm","-f",savePath]);
-  await ADB.shellLog(["curl","-L","--connect-timeout","30","--max-time","120","--retry","3","--insecure","-o",savePath,url]);
-  const check = await ADB.shell(["ls","-l",savePath]);
-  if(!check.includes(".apk") || check.includes("No such file")){ ADB.log("下载失败，文件不存在"); return; }
-  const ret = await ADB.shellLog(["pm","install","-g","-r","-d",savePath]);
-  await ADB.shellLog(["setprop","persist.sv.enable_adb_install","0"]);
-  if(ret.includes("Success")){
-    ADB.log(`✅ ${app.name} 安装成功`);
-    installed.add(v?.package || app.package);
-    await refreshInstalledFromDevice();
-    render();
-  }else{
-    ADB.log(`❌ ${app.name} 安装失败：` + ret.trim());
+  const pkg = v?.package || app.package;
+  const savePath = app.savePath || ("/data/local/tmp/" + app.id + ".apk");
+  ADB.log(`开始安装【${app.name}】→ ${url}`);
+  try{ await ADB.shell(["setprop","persist.sv.enable_adb_install","1"]); }catch(e){}
+  await ADB.shell(["rm","-f",savePath]).catch(()=>{});
+
+  const size = await deviceDownload(url, savePath);
+  if(!size){
+    ADB.log("❌ 车机端下载失败：设备缺少 curl/wget 或没有网络。请用电脑下载 APK，再用「设备连接 → 本地 APK 推送安装」。");
+    toast("车机端下载失败，请改用本地 APK 推送安装","err");
+    return;
   }
+
+  const r = await installFromPath(savePath, size);
+  await ADB.shell(["rm","-f",savePath]).catch(()=>{});
+  try{ await ADB.shell(["setprop","persist.sv.enable_adb_install","0"]); }catch(e){}
+
+  if(!r.ok){
+    ADB.log(`❌ ${app.name} 安装失败（${r.mode}）：` + String(r.out).trim().slice(0,300));
+    return;
+  }
+  // 校验包是否真的装上，并处理“变体包名”情况
+  const list = String(await ADB.shell(["pm","list","packages",pkg]) || "");
+  if(!list.includes(pkg)){
+    ADB.log(`⚠ 安装返回成功但未查到 ${pkg}，请到「设备连接」页刷新已装列表确认`);
+  }else{
+    ADB.log(`✅ ${app.name} 安装成功（${pkg}）`);
+  }
+  installed.add(pkg);
+  await refreshInstalledFromDevice();
+  render();
 }
 
 /* ---- 增强壁纸直连推送并应用 ---- */
@@ -1123,6 +1207,12 @@ function renderDevice(c){
       <p class="card-desc">内嵌 helper（${esc(HELPER.package)}）直连推送安装，用于桌面图标写入。</p>
       <button class="btn btn-primary btn-sm" id="dev-helper-install">直连安装 helper</button>
     </div>
+  </div>
+  <div class="card">
+    <h3 class="card-title">连接自检（装不上先点这里）</h3>
+    <p class="card-desc">逐项检查：shell 权限、临时目录可写、可用下载器、pm 安装能力、剩余空间。结果写在下方运行日志。</p>
+    <button class="btn btn-primary btn-sm" id="dev-diag">开始自检</button>
+    <div id="dev-diag-out" class="small" style="margin-top:10px"></div>
   </div>`;
   $("#dev-connect").onclick=()=>ADB.connect();
   $("#dev-disconnect").onclick=()=>ADB.disconnect();
@@ -1135,7 +1225,39 @@ function renderDevice(c){
   };
   $("#dev-url-install").onclick=devInstallUrl;
   $("#dev-helper-install").onclick=directInstallHelper;
+  $("#dev-diag").onclick=devDiagnose;
   refreshConnBadge();
+}
+
+/* 连接自检：定位“连上但装不上”的具体原因 */
+async function devDiagnose(){
+  const out = document.getElementById("dev-diag-out");
+  const rows = [];
+  const add = (k, ok, v) => { rows.push({k, ok, v}); out.innerHTML = rows.map(r =>
+    `<div style="margin:2px 0"><span style="color:${r.ok===true?'#37d67a':r.ok===false?'#ff6b6b':'#c9c9c9'}">${r.ok===true?'✔':r.ok===false?'✘':'·'}</span> ${esc(r.k)}：<span class="mono">${esc(r.v)}</span></div>`).join(""); };
+  if(!ADB.client){ toast("请先连接车机","err"); return; }
+  ADB.log("开始连接自检…");
+  const run = async (args) => { try{ return String(await ADB.shell(args) || "").trim(); }catch(e){ return "ERR:" + e.message; } };
+  add("shell 通道", true, "可用");
+  const who = await run(["id"]);
+  add("执行身份", /uid=2000|uid=0/.test(who), who.slice(0,80));
+  const sdk = await run(["getprop","ro.build.version.sdk"]);
+  add("Android SDK", true, sdk);
+  const tmp = await run(["ls","-ld","/data/local/tmp"]);
+  const tmpW = await run(["sh","-c","echo probe > /data/local/tmp/.jtgj_probe && cat /data/local/tmp/.jtgj_probe"]);
+  add("/data/local/tmp 可写", tmpW.includes("probe"), tmpW.includes("probe") ? tmp : tmp);
+  const dl = await run(["sh","-c","for c in curl wget; do command -v $c >/dev/null && echo -n \"$c \"; done; echo -n \"toybox:\"; toybox wget 2>&1 | head -1"]);
+  add("可用下载器", /curl|wget/.test(dl), dl.replace(/\n/g," ").slice(0,120));
+  const pm = await run(["pm","install-create","-r","-g","-i","com.android.shell"]);
+  const sidm = pm.match(/\[(\d+)\]/);
+  if(sidm){ await ADB.shell(["pm","install-abandon",sidm[1]]).catch(()=>{}); }
+  add("pm 分片安装会话", !!sidm, sidm ? "创建成功（已放弃测试会话）" : pm.slice(0,120));
+  const dfOut = await run(["df","/data"]);
+  add("/data 剩余空间", true, dfOut.split("\n").pop().slice(0,90));
+  const cnt = await run(["sh","-c","pm list packages -3 | wc -l"]);
+  add("第三方应用数", true, String(cnt).trim());
+  const okAll = rows.every(r => r.ok !== false);
+  ADB.log(okAll ? "自检通过：通道、目录、下载、安装能力均正常" : "自检发现问题项，请按日志逐项处理");
 }
 
 
