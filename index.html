@@ -285,8 +285,10 @@ const ADB = {
     const t = new Date().toLocaleTimeString();
     this.logLines.push(`[${t}] ${msg}`);
     if(this.logLines.length > 300) this.logLines.shift();
-    const box = document.getElementById("adb-log");
-    if(box){ box.textContent = this.logLines.join("\n"); box.scrollTop = box.scrollHeight; }
+    const text = this.logLines.join("\n");
+    document.querySelectorAll("#adb-log, [data-adb-log]").forEach(box => {
+      box.textContent = text; box.scrollTop = box.scrollHeight;
+    });
   },
   clearLog(){ this.logLines = []; const box = document.getElementById("adb-log"); if(box) box.textContent = ""; },
   async connect(){
@@ -364,9 +366,16 @@ const ADB = {
 };
 
 function refreshConnBadge(){
-  const b = $("#conn-badge"); if(!b) return;
-  if(ADB.client){ b.textContent = `已连接 ${ADB.info.brand} ${ADB.info.model}`; b.classList.add("conn-on"); }
-  else{ b.textContent = "未连接设备"; b.classList.remove("conn-on"); }
+  const b = $("#conn-badge");
+  if(b){
+    if(ADB.client){ b.textContent = `已连接 ${ADB.info.brand} ${ADB.info.model}`; b.classList.add("conn-on"); }
+    else{ b.textContent = "未连接设备"; b.classList.remove("conn-on"); }
+  }
+  const fs = document.getElementById("fs-conn");
+  if(fs){
+    if(ADB.client){ fs.textContent = `已连接 ${ADB.info.brand} ${ADB.info.model}`; fs.style.color = "#37d67a"; }
+    else{ fs.textContent = "未连接（去「设备连接」页连接）"; fs.style.color = "#ff6b6b"; }
+  }
 }
 
 /* ---- 设备页：应用列表 / 本地安装 / 网址安装 / Shell ---- */
@@ -419,16 +428,34 @@ function parseLabels(text){
   return map;
 }
 
-/* 按原站 Wt 流程：每次写入前都重新推送并安装内嵌 helper，避免旧版缺少接收器 */
+/* helper 是否已可用：包在、且 dumpsys 里能看到两个接收器 */
+async function helperReady(){
+  try{
+    const l = String(await ADB.shell(["pm","list","packages",HELPER.package]) || "");
+    if(!l.includes(HELPER.package)) return false;
+    const d = String(await ADB.shell(["dumpsys","package",HELPER.package]) || "");
+    return d.includes("com.jtgj.fs.ApplyReceiver") || d.includes("com.jtgj.fs.LabelReceiver");
+  }catch(e){ return false; }
+}
+
+/* 车机上没有可用 helper 才推送安装；已存在就复用，避免重复安装失败中断流程 */
 async function ensureHelperInstalled(){
+  if(await helperReady()){ ADB.log("helper 已就绪，跳过安装"); return "reuse"; }
   const b = atob(HELPER.b64);
   const arr = new Uint8Array(b.length);
   for(let i=0;i<b.length;i++) arr[i]=b.charCodeAt(i);
   const blob = new Blob([arr], {type:"application/vnd.android.package-archive"});
   await ADB.pushBlob(HELPER.helperPath, blob);
-  const ret = await ADB.shellLog(["pm","install","-r","-d",HELPER.helperPath]);
-  if(!/success/i.test(String(ret))) throw new Error("helper 安装未成功，请在车机确认系统提示后重试");
-  await ADB.shell(["pm","uninstall","com.jtgj.firstscreen"]);
+  const ret = String(await ADB.shell(["pm","install","-r","-d",HELPER.helperPath]) || "");
+  ADB.log("pm install 返回：" + ret.trim().slice(0,300));
+  if(!/success/i.test(ret)){
+    if(/SHARED_USER_INCOMPATIBLE/i.test(ret)){
+      throw new Error("签名不匹配（INSTALL_FAILED_SHARED_USER_INCOMPATIBLE）：helper 声明了 sharedUserId=android.uid.systemui，必须与车机系统同平台签名，通用包装不上。此路只能由与你车机同签名的 helper 完成。");
+    }
+    throw new Error("helper 安装未成功：" + ret.trim().slice(0,200));
+  }
+  try{ await ADB.shell(["pm","uninstall","com.jtgj.firstscreen"]); }catch(e){}
+  return "installed";
 }
 
 /* 经 LabelReceiver 拉取全部已装应用真实名称，写入 labelMap */
@@ -517,42 +544,90 @@ async function directInstallHelper(){
   const arr = new Uint8Array(b.length);
   for(let i = 0; i < b.length; i++) arr[i] = b.charCodeAt(i);
   const blob = new Blob([arr], {type:"application/vnd.android.package-archive"});
-  await ADB.installBlob(HELPER.helperPath, blob);
-  const chk = await ADB.shell(["pm","list","packages",HELPER.package]);
+  try{
+    await ADB.installBlob(HELPER.helperPath, blob);
+  }catch(e){
+    ADB.log("helper 安装失败：" + e.message);
+    throw e;
+  }
+  const chk = String(await ADB.shell(["pm","list","packages",HELPER.package]) || "");
   ADB.log(chk.trim() || "未查到包名");
 }
 
+/* 在 store 页把执行进度同时写到 #fs-out 和运行日志 */
+function fsStatus(html){
+  const out = document.getElementById("fs-out");
+  if(out) out.innerHTML = html;
+  const box = document.getElementById("fs-log");
+  if(box) box.style.display = "block";
+}
+function fsStep(list){
+  fsStatus(list.map((s,i)=>`<div style="margin:2px 0"><span class="mono">${i+1}.</span> ${esc(s)}</div>`).join(""));
+}
+
 async function directApplyDesktop(clear){
-  if(!ADB.client){ toast("请先在「设备连接」页连接车机","err"); return; }
-  await ensureHelperInstalled();
-  let payload;
-  if(clear){ payload = JSON.stringify({clear:true}); }
-  else{
-    const picked = [...document.querySelectorAll("#fs-pkgs input:checked")].map(i => i.dataset.fs).filter(Boolean);
-    // 与原站一致：排除 helper 自身、.plugin 包，最多 20 个
-    const pkgs = [...new Set(picked)].filter(p => p && p !== HELPER.package && !p.toLowerCase().endsWith(".plugin")).slice(0, 20);
-    if(!pkgs.length){ toast("请先勾选应用","err"); return; }
-    await fetchDeviceLabels(); // 先刷新标签文件，桌面图标读取真实应用名
-    payload = JSON.stringify({apps:pkgs});
-  }
-  const q = payload.replace(/'/g, "'\\''");
-  await ADB.shellSh(`printf '%s' '${q}' > ${HELPER.payloadPath}`);
-  await ADB.shellSh(`printf STALE > ${HELPER.resultPath}`);
-  await ADB.shell(["chmod","666",HELPER.resultPath]);
-  await ADB.shell(["am","broadcast","-a",HELPER.applyAction,"-n",`${HELPER.package}/${HELPER.applyReceiver}`]);
-  let result = "";
-  for(let i = 0; i < 16; i++){
-    await new Promise(r => setTimeout(r, 500));
-    result = (await ADB.shell(["cat",HELPER.resultPath])).trim();
-    if(/^(DONE:|ERR=)/.test(result)) break;
-  }
-  ADB.log("结果：" + result);
-  if(result.startsWith("DONE:")){
-    await ADB.shell(["am","force-stop",HELPER.sysui]);
-    await ADB.shell(["am","start","-n",`${HELPER.sysui}/.dock.appstore.AppCenterActivity`]);
-    ADB.log("桌面已重启");
-  }else{
-    ADB.log("写入未成功，未重启桌面：" + (result || "超时"));
+  if(!ADB.client){ fsStatus(`<div class="note" style="color:#ff6b6b">未连接车机：请先到「设备连接」页点「连接车机」，授权 USB 后再回来。</div>`); toast("请先在「设备连接」页连接车机","err"); return; }
+  const steps = [];
+  const push = (s) => { steps.push(s); fsStep(steps); ADB.log(s); };
+  try{
+    let payload;
+    if(clear){ payload = JSON.stringify({clear:true}); }
+    else{
+      const picked = [...document.querySelectorAll("#fs-pkgs input:checked")].map(i => i.dataset.fs).filter(Boolean);
+      const pkgs = [...new Set(picked)].filter(p => p && p !== HELPER.package && !p.toLowerCase().endsWith(".plugin")).slice(0, 20);
+      if(!pkgs.length){ fsStatus(`<div class="note" style="color:#ff6b6b">未勾选应用：请在上方列表勾选要放上桌面的应用。</div>`); toast("请先勾选应用","err"); return; }
+      payload = JSON.stringify({apps:pkgs});
+      push(`已选 ${pkgs.length} 个：${pkgs.join(", ")}`);
+    }
+
+    push("推送并安装 helper（首屏组件）…");
+    try{
+      await ensureHelperInstalled();
+      push("helper 就绪");
+    }catch(e){
+      push("helper 安装失败：" + e.message);
+      fsStatus(steps.map((s,i)=>`<div style="margin:2px 0"><span class="mono">${i+1}.</span> ${esc(s)}</div>`).join("") +
+        `<div class="note" style="color:#ff6b6b;margin-top:6px">桌面写入依赖 helper（${esc(HELPER.package)}，sharedUserId=systemui）。它装不上，广播就没有接收方，桌面不会有任何变化。<br>请确认：① 车机已开启 ADB 安装权限；② 安装时车机弹窗点了允许；③ 用「导出 helper APK」后在车机上手动装一次看报什么错。</div>`);
+      return;
+    }
+
+    if(!clear){
+      try{ await fetchDeviceLabels(); push(`已读取 ${Object.keys(labelMap).length} 个应用名称`); }
+      catch(e){ push("应用名读取失败（继续写入）：" + e.message); }
+    }
+
+    push("写入 payload 并清空结果文件…");
+    const q = payload.replace(/'/g, "'\\''");
+    await ADB.shellSh(`printf '%s' '${q}' > ${HELPER.payloadPath}`);
+    await ADB.shellSh(`printf STALE > ${HELPER.resultPath}`);
+    await ADB.shell(["chmod","666",HELPER.resultPath]);
+
+    push("广播 APPLY 给 helper…");
+    const bc = await ADB.shell(["am","broadcast","-a",HELPER.applyAction,"-n",`${HELPER.package}/${HELPER.applyReceiver}`]);
+    if(bc && /Error|not found|Unable/i.test(bc)) push("广播返回：" + bc.trim().slice(0,200));
+
+    let result = "";
+    for(let i = 0; i < 16; i++){
+      await new Promise(r => setTimeout(r, 500));
+      result = (await ADB.shell(["cat",HELPER.resultPath])).trim();
+      if(/^(DONE:|ERR=)/.test(result)) break;
+    }
+    push("helper 返回：" + (result || "无响应（超时）"));
+
+    if(result.startsWith("DONE:")){
+      push("重启桌面插件…");
+      await ADB.shell(["am","force-stop",HELPER.sysui]);
+      await ADB.shell(["am","start","-n",`${HELPER.sysui}/.dock.appstore.AppCenterActivity`]);
+      push("完成：桌面已重启，图标应已出现");
+    }else if(/ERR=/.test(result)){
+      fsStatus(steps.map((s,i)=>`<div style="margin:2px 0"><span class="mono">${i+1}.</span> ${esc(s)}</div>`).join("") +
+        `<div class="note" style="color:#ff6b6b;margin-top:6px">helper 收到了广播但执行失败（ERR=）。多数是 ${esc(HELPER.sysui)} 的 shared_prefs 读不到，需要 helper 与桌面插件同签名。</div>`);
+    }else{
+      fsStatus(steps.map((s,i)=>`<div style="margin:2px 0"><span class="mono">${i+1}.</span> ${esc(s)}</div>`).join("") +
+        `<div class="note" style="color:#ffd166;margin-top:6px">广播发出去了但结果文件一直是 STALE，说明 helper 没收到广播：确认 <code>pm list packages ${esc(HELPER.package)}</code> 有输出，且车辆未限制后台广播。</div>`);
+    }
+  }catch(e){
+    push("异常终止：" + e.message);
   }
 }
 
@@ -746,9 +821,10 @@ function renderStore(c){
       </div>
       <div class="cmd" id="fs-helper-cmd" style="margin-top:8px"></div>
       <ol style="margin:10px 0 0 18px;padding:0;line-height:1.8;font-size:13px">
-        <li><b>首次装 helper（只做一次）：</b>点「导出 helper APK」，把导出的 firstscreen-helper.apk 用上方三条命令推到车机并安装；最后一条 <code>pm list packages com.qianxian.mycar.res</code> 能打印出包名即安装成功。</li>
-        <li><b>勾选上桌面的应用：</b>在下方列表打勾。这些应用必须已经在车机上装好；没装的先用本页商店里的安装命令推包 + <code>pm install</code>。</li>
-        <li><b>生成并执行配置命令：</b>点蓝色「生成桌面配置命令」，把第一组命令贴到 ADB Shell 执行；内置循环会自动等结果，终端打印「结果: DONE:ok」后，再执行第二组重启桌面。若结果是 <code>ERR=</code>，先排查，不要重启。</li>
+        <li><b>helper 不用手动管：</b>点「直连写入桌面」时会自动检查 <code>pm list packages ${esc(HELPER.package)}</code>，已装且接收器在就直接复用；缺失才推送安装。装不上会打印 <code>pm install</code> 原始返回。</li>
+        <li><b>勾选上桌面的应用：</b>在下方列表打勾（已装应用会默认带上）。没装的先用商店里的安装功能装好。</li>
+        <li><b>直连写入（推荐）：</b>点「直连写入桌面」，每步进度会实时显示在按钮下方和运行日志里：推送 helper → 读应用名 → 写 payload → 广播 APPLY → 轮询结果 → 重启桌面。<b>无反应时先看这段进度停在哪一步。</b></li>
+        <li><b>手动兜底：</b>没连接设备时点「生成桌面配置命令」，把命令贴到 ADB Shell 执行；看到「结果: DONE:ok」再执行第二组重启桌面，若 <code>ERR=</code> 先排查。</li>
         <li><b>生效：</b>桌面自动重启后，所选应用图标就出现在原车桌面；要撤掉全部动态图标用「恢复默认（清空）」。</li>
       </ol>
     </div>
@@ -760,10 +836,12 @@ function renderStore(c){
       <button class="btn" id="fs-label">生成应用名读取命令</button>
     </div>
     <div class="row" style="margin-top:8px">
-      <button class="btn btn-primary" id="fs-direct-apply">直连写入桌面（已连接）</button>
+      <button class="btn btn-primary" id="fs-direct-apply">直连写入桌面</button>
       <button class="btn" id="fs-direct-reset">直连恢复默认</button>
+      <span class="small mono" id="fs-conn" style="align-self:center">未连接</span>
     </div>
     <div id="fs-out" style="margin-top:10px"></div>
+    <div id="fs-log" data-adb-log class="cmd" style="margin-top:8px;max-height:200px;overflow:auto;display:none"></div>
   </div>
   <div id="st-pkgs"></div>`;
 
@@ -820,9 +898,16 @@ function renderStore(c){
   };
   $("#fs-label").onclick=async ()=>{
     if(ADB.client){
-      await fetchDeviceLabels();
-      const n = Object.keys(labelMap).length;
-      $("#fs-out").innerHTML=`<div class="note" style="margin-bottom:8px">已直连读取 ${n} 个应用名称，桌面图标将显示真实名称。</div>`;
+      fsStatus(`<div class="note">正在通过 helper 读取车机应用名…</div>`);
+      try{
+        await ensureHelperInstalled();
+        await fetchDeviceLabels();
+        const n = Object.keys(labelMap).length;
+        fsStatus(`<div class="note" style="color:#37d67a">已读取 ${n} 个应用名称，桌面图标将显示真实名称。</div>` +
+          `<div class="cmd" style="margin-top:6px">${esc(Object.entries(labelMap).slice(0,30).map(([p,l])=>p+" → "+l).join("\n"))}</div>`);
+      }catch(e){
+        fsStatus(`<div class="note" style="color:#ff6b6b">读取失败：${esc(e.message)}<br>helper（${esc(HELPER.package)}）必须先在车机上装好，否则收不到 LABEL 广播。</div>`);
+      }
       return;
     }
     const cmds=[
@@ -830,14 +915,20 @@ function renderStore(c){
       `am broadcast -a ${HELPER.labelAction} -n ${HELPER.package}/${HELPER.labelReceiver}`,
       `cat ${HELPER.labelPath}`
     ];
-    $("#fs-out").innerHTML=`<div class="cmd">${cmds.map(esc).join("\n")}</div><div class="row" style="margin-top:8px"><button class="btn btn-sm" data-copy="${esc(cmds.join("\n"))}">复制命令</button></div>`;
+    fsStatus(`<div class="note" style="margin-bottom:8px">未连接车机，下面是手动命令。</div><div class="cmd">${cmds.map(esc).join("\n")}</div><div class="row" style="margin-top:8px"><button class="btn btn-sm" data-copy="${esc(cmds.join("\n"))}">复制命令</button></div>`);
     c.querySelectorAll("[data-copy]").forEach(b=>b.onclick=()=>copyText(b.dataset.copy));
   };
-  $("#fs-direct-install-helper").onclick=directInstallHelper;
+  $("#fs-direct-install-helper").onclick=async ()=>{
+    if(!ADB.client){ toast("请先连接车机","err"); fsStatus(`<div class="note" style="color:#ff6b6b">未连接车机。</div>`); return; }
+    fsStatus(`<div class="note">正在推送并安装 helper…</div>`);
+    try{ await directInstallHelper(); fsStatus(`<div class="note" style="color:#37d67a">helper 安装完成。</div>`); }
+    catch(e){ fsStatus(`<div class="note" style="color:#ff6b6b">helper 安装失败：${esc(e.message)}</div>`); }
+  };
   $("#fs-direct-apply").onclick=()=>directApplyDesktop(false);
   $("#fs-direct-reset").onclick=()=>directApplyDesktop(true);
   c.querySelectorAll("[data-copy]").forEach(b=>b.onclick=()=>copyText(b.dataset.copy));
   renderStoreGroups(c); renderStoreInstalled(c); renderFsList(c);
+  refreshConnBadge();
 }
 
 function renderStoreGroups(c){
