@@ -1040,6 +1040,7 @@ function renderStore(c){
       <button class="btn" id="fs-direct-reset">直连恢复默认</button>
       <button class="btn" id="fs-restart">重启桌面</button>
       <button class="btn" id="fs-diag">诊断配置源</button>
+      <button class="btn" id="diag-pull-plugin">导出桌面插件 APK</button>
       <span class="small mono" id="fs-conn" style="align-self:center">未连接</span>
     </div>
     <div id="fs-out" style="margin-top:10px"></div>
@@ -1160,6 +1161,35 @@ function renderStore(c){
     fsStatus(out.map((o,i)=>`<div style="margin:6px 0"><b>${i+1}. ${esc(o.label)}</b><div class="mono small" style="white-space:pre-wrap;word-break:break-all;background:#f5f6f8;padding:6px;border-radius:6px;margin-top:3px">${esc(o.r || "(空)")}</div></div>`).join("")
       + `<div class="note" style="margin-top:8px">判定：先点「直连写入桌面」，日志出现「通道 A 回读：一致」后回桌面看图标名。<br>名字正确 → 插件读 global 设置，问题解决；<br>仍显示「应用」→ 插件读的是自己的 prefs，得改 helper 才能带真名，把第 5 项结果发我。</div>`);
     out.forEach(o=>ADB.log(`[诊断] ${o.label} → ${String(o.r).replace(/\s+/g," ").slice(0,300)}`));
+  };
+  /* 把桌面插件 APK 拉到本地：用来确认它读 settings 还是自己的 prefs，从而决定改 helper 的方式 */
+  $("#diag-pull-plugin").onclick=async ()=>{
+    if(!ADB.client){ fsStatus(`<div class="note" style="color:#f0b429">未连接车机：请先到「设备连接」页连接。</div>`); return; }
+    fsStatus(`<div class="note">正在定位桌面插件 APK…</div>`);
+    try{
+      const p = String(await ADB.shellSh(`pm path ${FS.sysui} | head -1`) || "").trim().replace(/^package:/, "");
+      if(!p) throw new Error("没找到 " + FS.sysui + " 的安装路径");
+      fsStatus(`<div class="note">开始拉取：${esc(p)}<br>文件较大时会拉几十秒，别关页面…</div>`);
+      ADB.log("拉取 " + p);
+      const parts = []; let total = 0;
+      const stream = await ADB.client.fs.read(p);
+      const reader = stream.getReader();
+      for(;;){
+        const {done, value} = await reader.read();
+        if(done) break;
+        parts.push(value); total += value.length;
+        if(total % (1024*1024) < value.length) fsStatus(`<div class="note">已拉取 ${(total/1048576).toFixed(1)} MB…</div>`);
+      }
+      const blob = new Blob(parts, {type:"application/vnd.android.package-archive"});
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "systemui-plugin.apk";
+      a.click();
+      fsStatus(`<div class="note" style="color:#37d67a">已导出 ${(total/1048576).toFixed(1)} MB：systemui-plugin.apk。把它发我，我据此确认插件读哪份配置并改 helper。</div>`);
+      ADB.log("导出完成 " + total + " 字节");
+    }catch(e){
+      fsStatus(`<div class="note" style="color:#ff6b6b">导出失败：${esc(e.message)}<br>可以改用：pm path ${esc(FS.sysui)} 把路径告诉我。</div>`);
+    }
   };
   $("#fs-helper-apply").onclick=()=>{
     const pkgs=pickedPkgs();
