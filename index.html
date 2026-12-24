@@ -349,11 +349,18 @@ const ADB = {
   },
   async shellSh(script){
     if(!this.client) throw new Error("未连接设备");
-    /* 关键：adbd 自己会包一层 sh -c，之前写成 ["sh","-c",script] 会被外层 sh 再拆一次，
-       引号和重定向全部丢失（表现为 settings put 静默无效、> 文件只建空文件）。
-       这里把整段脚本再包一层单引号，作为单个参数交给内层 sh，并顺手把 stderr 并入 stdout。 */
-    const s = "(\n" + String(script) + "\n) 2>&1";
-    return await this.client.subprocess.noneProtocol.spawnWaitText(["sh","-c", shQuote(s)]);
+    /* 不再拼命令行：把脚本推到 /data/local/tmp 下再 sh 执行。
+       走 shell 服务拼字符串时，引号/重定向/$( ) 会被二次解析吃掉（历史 bug：
+       settings put 静默不生效、> 只建空文件、pm dump 脚本返回空）。 */
+    const p = "/data/local/tmp/.sh_" + Date.now().toString(36) + ".sh";
+    const body = "exec 2>&1\n" + String(script).replace(/\r/g, "") + "\nexit 0\n";
+    await this.pushBlob(p, new Blob([body], {type:"text/plain"}));
+    try{
+      const out = await this.shell(["sh", p]);
+      return out;
+    } finally {
+      await this.shell(["rm","-f",p]).catch(()=>{});
+    }
   },
   async shellLog(args){
     const argv = Array.isArray(args) ? args : String(args).split(/\s+/);
