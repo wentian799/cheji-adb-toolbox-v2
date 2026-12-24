@@ -1163,6 +1163,7 @@ function renderStore(c){
     await run("global 里所有含 key_app 的键", `settings list global | grep -i "key_app" || echo "(一个都没有)"`);
     await run("临时文件状态", `ls -l ${FS_TMP} 2>&1; echo "字节数=$(wc -c < ${FS_TMP} 2>/dev/null)"`);
     await run("桌面插件路径与版本", `pm path ${FS.sysui}; dumpsys package ${FS.sysui} | grep -E "versionName|versionCode|firstInstallTime" | head -4`);
+    await run("系统里像桌面/插件的包（找不到上面那个就看这里）", `pm list packages | grep -iE "autolink|systemui|launcher|dock|desk|home" | head -20`);
     await run("直读插件 prefs（预期 Permission denied）", `cat /data/data/${FS.sysui}/shared_prefs/system_ui_plugin.xml 2>&1 | head -c 400`);
     await run("helper 是否在 / 共享 uid", `pm list packages ${HELPER.package}; dumpsys package ${HELPER.package} | grep -i sharedUser | head -2`);
     fsStatus(out.map((o,i)=>`<div style="margin:6px 0"><b>${i+1}. ${esc(o.label)}</b><div class="mono small" style="white-space:pre-wrap;word-break:break-all;background:#f5f6f8;padding:6px;border-radius:6px;margin-top:3px">${esc(o.r || "(空)")}</div></div>`).join("")
@@ -1175,7 +1176,10 @@ function renderStore(c){
     fsStatus(`<div class="note">正在定位桌面插件 APK…</div>`);
     try{
       const p = String(await ADB.shellSh(`pm path ${FS.sysui} | head -1`) || "").trim().replace(/^package:/, "");
-      if(!p) throw new Error("没找到 " + FS.sysui + " 的安装路径");
+      if(!p){
+        const cand = String(await ADB.shellSh(`pm list packages | grep -iE "autolink|systemui|launcher|dock|desk|home" | head -20`) || "").trim();
+        throw new Error("没找到 " + FS.sysui + " 的安装路径。系统里相近的包：\n" + (cand || "(一个都没匹配到)"));
+      }
       fsStatus(`<div class="note">开始拉取：${esc(p)}<br>文件较大时会拉几十秒，别关页面…</div>`);
       ADB.log("拉取 " + p);
       const parts = []; let total = 0;
