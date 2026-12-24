@@ -1098,7 +1098,7 @@ function renderStore(c){
     showCmds(`未连接车机，下面是手动命令（在 ADB Shell 里跑）。`, labelCmds);
   };
   $("#fs-restart").onclick=async ()=>{
-    if(!ADB.client){ toast("请先连接车机","err"); return; }
+    if(!ADB.client){ fsStatus(`<div class="note" style="color:#f0b429">未连接车机：请先到「设备连接」页点「连接车机」，授权 USB 后再回来。</div>`); toast("请先连接车机","err"); return; }
     fsStatus(`<div class="note">正在重启桌面插件…</div>`);
     const steps=[]; const push=s=>{steps.push(s); fsStep(steps); ADB.log(s);};
     await restartDock(push);
