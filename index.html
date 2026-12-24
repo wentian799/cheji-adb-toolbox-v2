@@ -1011,7 +1011,7 @@ function renderStore(c){
         <li><b>点「直连写入桌面」：</b>进度实时显示——读当前配置 → 读应用名（<code>pm dump</code>）→ 组 JSON → <code>settings put</code> → 回读校验 → 重启桌面。</li>
         <li><b>名字与点击：</b><code>label</code> 决定图标文字（不再是「应用」二字），<code>packagename</code> 决定点开启动谁（所以点得动）。</li>
         <li><b>恢复默认：</b>写 <code>{"apps":[]}</code> 清空并重启桌面。</li>
-        <li><b>没连设备时：</b>点「生成桌面配置命令」复制整段贴到 ADB Shell 执行。</li>
+        <li><b>没连设备时：</b>点「生成桌面配置命令」复制整段贴到 ADB Shell 执行（命令已改成先写临时文件再 <code>settings put "$(cat 文件)"</code>，不要再用把 JSON 直接拼在 <code>settings put</code> 后面的老写法）。</li>
       </ol>
       <div class="app-meta" style="margin-top:10px;color:#f0b429">提示：只有「通道 A（settings put）」能把<b>真实应用名</b>写进图标文字；helper 通道内部把 label 硬编码成「应用」，只作兜底，别用它求名字。</div>
 
