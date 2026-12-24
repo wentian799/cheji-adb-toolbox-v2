@@ -212,6 +212,7 @@ const FS = {
   sysui: "com.autolink.systemui.plugin",
   dockAct: "com.autolink.systemui.plugin/.dock.appstore.AppCenterActivity"
 };
+const FS_TMP = "/data/local/tmp/kal.json";
 const LABEL_SCRIPT = 'for p in $(pm list packages -3 | sed \'s/package://\'); do n=$(pm dump "$p" 2>/dev/null | awk \'/ApplicationInfo:/{f=1} f && /(nonLocalizedLabel|label)=/{sub(/.*(nonLocalizedLabel|label)=/,""); sub(/^[ \\t]+/,""); print; exit}\'); echo "$p###$n"; done';
 
 const CATALOG = {
@@ -348,8 +349,11 @@ const ADB = {
   },
   async shellSh(script){
     if(!this.client) throw new Error("未连接设备");
-    const out = await this.client.subprocess.noneProtocol.spawnWaitText(["sh","-c",script]);
-    return out;
+    /* 关键：adbd 自己会包一层 sh -c，之前写成 ["sh","-c",script] 会被外层 sh 再拆一次，
+       引号和重定向全部丢失（表现为 settings put 静默无效、> 文件只建空文件）。
+       这里把整段脚本再包一层单引号，作为单个参数交给内层 sh，并顺手把 stderr 并入 stdout。 */
+    const s = "(\n" + String(script) + "\n) 2>&1";
+    return await this.client.subprocess.noneProtocol.spawnWaitText(["sh","-c", shQuote(s)]);
   },
   async shellLog(args){
     const argv = Array.isArray(args) ? args : String(args).split(/\s+/);
@@ -515,9 +519,14 @@ async function readLabelsViaHelper(){
   return parseLabels(txt);
 }
 
-/* 经 helper 的 APPLY 广播写入 SystemUI 共享配置（对象型 payload） */
+/* 经 helper 的 APPLY 广播写入 SystemUI 共享配置（payload 契约：字符串数组 {"apps":[包名…]} 或 {"clear":true}） */
 async function helperApplyPayload(json){
-  await ADB.shellSh(`printf '%s' '${shQuote(json)}' > ${HELPER.payloadPath}`);
+  await ADB.shellSh(`printf '%s' ${shQuote(json)} > ${HELPER.payloadPath}`);
+  const wc = String(await ADB.shell(["wc","-c",HELPER.payloadPath]) || "").trim();
+  const n = parseInt(wc,10) || 0;
+  const need = new TextEncoder().encode(json).length;
+  ADB.log(`payload 文件 ${n} 字节（应 ${need}）${n===need?" ✔":" ✖"}`);
+  if(n !== need) throw new Error(`payload 写入不完整（${n}/${need} 字节），helper 会报 JSONException`);
   await ADB.shellSh(`printf STALE > ${HELPER.resultPath}`);
   await ADB.shell(["chmod","666",HELPER.resultPath]);
   const bc = String(await ADB.shell(["am","broadcast","-a",HELPER.applyAction,"-n",`${HELPER.package}/${HELPER.applyReceiver}`]) || "");
@@ -640,7 +649,13 @@ async function launchApp(pkg){
 async function devRunShell(){
   const v = document.getElementById("dev-shell").value.trim();
   if(!v) return;
-  try{ await ADB.shellLog(v); }catch(e){ ADB.log("失败：" + e.message); }
+  if(!ADB.client){ ADB.log("未连接设备：请先点「连接设备」"); toast("请先连接车机","err"); return; }
+  ADB.log("$ " + v);
+  /* 走原始 sh，保留引号与重定向；不能按空格切词，否则 settings put '...' 会被拆散 */
+  try{
+    const out = String(await ADB.shellSh(v) || "");
+    ADB.log(out.trim() ? out.trim() : "(无输出)");
+  }catch(e){ ADB.log("失败：" + e.message); }
 }
 
 async function devInstallLocal(file){
@@ -743,31 +758,53 @@ async function directApplyDesktop(clear){
     push("通道 A 目标 JSON：" + jsonA.slice(0, 300) + (jsonA.length>300?"…":""));
     if(!clear && jsonA.length > 12000) push("提示：配置较长，车机 settings 可能截断，建议减少到 20 项以内");
 
-    /* 4. 写入通道 A：settings put global key_app_list '<json>'（官方 4.2.0 同款） */
-    push("通道 A｜写入：settings put global " + FS.key + " '<json>'");
-    await ADB.shellSh(`settings put global ${FS.key} '${shQuote(jsonA)}'`);
-    const after = await readKeyAppListRaw();
+    /* 4. 写入通道 A：先把 JSON 写到设备临时文件，再 settings put global key_app_list "$(cat 文件)"
+       —— 命令行里完全不出现 JSON，绕开引号/长度问题（上一版就是死在这里） */
+    const needBytes = new TextEncoder().encode(jsonA).length;
+    push(`通道 A｜写入 JSON 到 ${FS_TMP}（${needBytes} 字节）`);
+    await ADB.shellSh(`printf '%s' ${shQuote(jsonA)} > ${FS_TMP}`);
+    const wcOut = String(await ADB.shell(["wc","-c",FS_TMP]) || "").trim();
+    const gotBytes = parseInt(wcOut, 10) || 0;
+    push(`通道 A｜文件校验：${gotBytes} 字节${gotBytes === needBytes ? " ✔ 一致" : " ✖ 与预期不符"}`);
+    if(gotBytes === needBytes){
+      await ADB.shellSh(`settings put global ${FS.key} "$(cat ${FS_TMP})"`);
+      push("通道 A｜已执行：settings put global " + FS.key + ' "$(cat ' + FS_TMP + ')"');
+    }else{
+      push("通道 A｜改用内联写入再试");
+      await ADB.shellSh(`settings put global ${FS.key} ${shQuote(jsonA)}`);
+    }
+    let after = await readKeyAppListRaw();
+    if(!clear && parseKeyAppList(after).length === 0){
+      push("通道 A｜回读为空，改用内联写入重试一次");
+      await ADB.shellSh(`settings put global ${FS.key} ${shQuote(jsonA)}`);
+      after = await readKeyAppListRaw();
+    }
     const afterApps = parseKeyAppList(after);
-    const okA = clear ? (afterApps.length === 0) : picked.every(p => after.includes(p));
-    push(`通道 A 回读：${okA ? "一致" : "不一致"}（回读 ${afterApps.length} 项）`);
+    const okA = clear ? (afterApps.length === 0) : (picked.every(p => after.includes(p)) && afterApps.length === picked.length);
+    push(`通道 A 回读：${okA ? "一致" : "不一致"}（回读 ${afterApps.length} 项）${after && after.trim() ? "｜" + after.slice(0,120) : "｜null"}`);
 
-    /* 5. 写入通道 B：helper 广播 APPLY，写 SystemUI 共享配置（老站同款，字符串数组）
-       helper 没装就跳过，不影响 A */
-    let okB = null, bMsg = "";
-    push("通道 B｜检查 helper（首屏组件，已补 v2 签名）…");
-    try{
-      const helperState = await ensureHelperInstalled();
-      const st = await helperSelfTest();
-      push(`helper ${helperState === "reuse" ? "已就绪" : "本次安装成功"}：sharedUser=${st.sharedUser || "?"}，接收器=${st.receivers ? "在" : "缺"}，读名 ${st.labelCount || 0} 条`);
-      if(st.labelSample) push("名称样例：" + st.labelSample);
-      if(!st.receivers) throw new Error("接收器缺失，helper 可能被系统裁剪");
-      const r = await helperApplyPayload(jsonB);
-      if(r.bc) push("APPLY 广播返回：" + r.bc);
-      push("通道 B 结果：" + (r.result || "无响应（超时）") + "（此通道 label 固定为「应用」，真名由通道 A 提供）");
-      okB = /^DONE:/.test(r.result);
-    }catch(e){
-      bMsg = e.message;
-      push("通道 B 跳过/失败：" + e.message);
+    /* 5. 通道 B 只在 A 没写成功时才用：helper 生成的 label 固定是「应用」，
+       若插件读的是它写的那份 prefs，跑一次就会把真名覆盖成「应用」，所以不能无条件执行 */
+    let okB = null, bMsg = "", skippedB = false;
+    if(okA){
+      skippedB = true;
+      push("通道 B｜已跳过：通道 A 写入成功。helper 会把名字写成「应用」，只在 A 失败时才需要它。");
+    }else{
+      push("通道 B｜通道 A 未生效，改走 helper 广播（首屏组件，已补 v2 签名）…");
+      try{
+        const helperState = await ensureHelperInstalled();
+        const st = await helperSelfTest();
+        push(`helper ${helperState === "reuse" ? "已就绪" : "本次安装成功"}：sharedUser=${st.sharedUser || "?"}，接收器=${st.receivers ? "在" : "缺"}，读名 ${st.labelCount || 0} 条`);
+        if(st.labelSample) push("名称样例：" + st.labelSample);
+        if(!st.receivers) throw new Error("接收器缺失，helper 可能被系统裁剪");
+        const r = await helperApplyPayload(jsonB);
+        if(r.bc) push("APPLY 广播返回：" + r.bc);
+        push("通道 B 结果：" + (r.result || "无响应（超时）") + "（此通道 label 固定为「应用」，只能保证图标上屏）");
+        okB = /^DONE:/.test(r.result);
+      }catch(e){
+        bMsg = e.message;
+        push("通道 B 跳过/失败：" + e.message);
+      }
     }
 
     /* 6. 重启桌面让插件重读配置 */
@@ -1002,6 +1039,7 @@ function renderStore(c){
       <button class="btn btn-primary" id="fs-direct-apply">直连写入桌面</button>
       <button class="btn" id="fs-direct-reset">直连恢复默认</button>
       <button class="btn" id="fs-restart">重启桌面</button>
+      <button class="btn" id="fs-diag">诊断配置源</button>
       <span class="small mono" id="fs-conn" style="align-self:center">未连接</span>
     </div>
     <div id="fs-out" style="margin-top:10px"></div>
@@ -1040,16 +1078,19 @@ function renderStore(c){
     const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download="firstscreen-helper.apk"; a.click();
     toast("helper APK 已导出");
   };
-  /* 官方方式的手动命令：settings get → 组 JSON → settings put → 校验 → 重启桌面 */
+  /* 官方方式的手动命令：settings get → 写临时文件 → settings put "$(cat 文件)" → 校验 → 重启桌面 */
   const fsFlow=(json)=>[
     `# ===== 首屏写入（原车 App 4.2.0 同款，无需安装任何组件）=====`,
     `# 1. 看当前配置`,
     `settings get global ${FS.key}`,
-    `# 2. 写入新配置（整段一行，注意单引号）`,
-    `settings put global ${FS.key} '${shQuote(json)}'`,
-    `# 3. 回读校验，应能看到刚写入的包名`,
+    `# 2. 先把 JSON 落到临时文件（不要直接把 JSON 拼在 settings put 后面，引号会被吃掉，写进去是空的）`,
+    `printf '%s' ${shQuote(json)} > ${FS_TMP}`,
+    `wc -c ${FS_TMP}`,
+    `# 3. 用文件内容写入设置项`,
+    `settings put global ${FS.key} "$(cat ${FS_TMP})"`,
+    `# 4. 回读校验，应能看到刚写入的包名和中文名，返回 null 就是没写进去`,
     `settings get global ${FS.key}`,
-    `# 4. 让桌面插件重读配置`,
+    `# 5. 让桌面插件重读配置`,
     `am force-stop ${FS.sysui}`,
     `am start -n ${FS.dockAct}`
   ];
@@ -1104,6 +1145,21 @@ function renderStore(c){
     await restartDock(push);
     fsStatus(steps.map((s,i)=>`<div style="margin:2px 0"><span class="mono">${i+1}.</span> ${esc(s)}</div>`).join("") +
       `<div class="note" style="color:#37d67a;margin-top:6px">已重启，回桌面看图标。</div>`);
+  };
+  $("#fs-diag").onclick=async ()=>{
+    if(!ADB.client){ fsStatus(`<div class="note" style="color:#f0b429">未连接车机：请先到「设备连接」页点「连接车机」，授权 USB 后再回来。</div>`); return; }
+    fsStatus(`<div class="note">正在读取车机配置源…</div>`);
+    const out=[];
+    const run=async(label,cmd)=>{ let r=""; try{ r=String(await ADB.shellSh(cmd)||"").trim(); }catch(e){ r="ERR:"+e.message; } out.push({label, r}); };
+    await run("global 设置项 key_app_list 原始值", `settings get global ${FS.key}`);
+    await run("global 里所有含 key_app 的键", `settings list global | grep -i "key_app" || echo "(一个都没有)"`);
+    await run("临时文件状态", `ls -l ${FS_TMP} 2>&1; echo "字节数=$(wc -c < ${FS_TMP} 2>/dev/null)"`);
+    await run("桌面插件路径与版本", `pm path ${FS.sysui}; dumpsys package ${FS.sysui} | grep -E "versionName|versionCode|firstInstallTime" | head -4`);
+    await run("直读插件 prefs（预期 Permission denied）", `cat /data/data/${FS.sysui}/shared_prefs/system_ui_plugin.xml 2>&1 | head -c 400`);
+    await run("helper 是否在 / 共享 uid", `pm list packages ${HELPER.package}; dumpsys package ${HELPER.package} | grep -i sharedUser | head -2`);
+    fsStatus(out.map((o,i)=>`<div style="margin:6px 0"><b>${i+1}. ${esc(o.label)}</b><div class="mono small" style="white-space:pre-wrap;word-break:break-all;background:#f5f6f8;padding:6px;border-radius:6px;margin-top:3px">${esc(o.r || "(空)")}</div></div>`).join("")
+      + `<div class="note" style="margin-top:8px">判定：先点「直连写入桌面」，日志出现「通道 A 回读：一致」后回桌面看图标名。<br>名字正确 → 插件读 global 设置，问题解决；<br>仍显示「应用」→ 插件读的是自己的 prefs，得改 helper 才能带真名，把第 5 项结果发我。</div>`);
+    out.forEach(o=>ADB.log(`[诊断] ${o.label} → ${String(o.r).replace(/\s+/g," ").slice(0,300)}`));
   };
   $("#fs-helper-apply").onclick=()=>{
     const pkgs=pickedPkgs();
